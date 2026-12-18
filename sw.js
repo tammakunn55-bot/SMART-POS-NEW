@@ -2,7 +2,7 @@
 'use strict';
 
 const CACHE_PREFIX = 'smart-pos-app-shell-';
-const CACHE_VERSION = '1.0.7-syncengine-1';
+const CACHE_VERSION = '1.0.7-syncengine-first-pull-2';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
