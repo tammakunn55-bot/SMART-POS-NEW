@@ -1,0 +1,76 @@
+SMART-POS v1.0.5
+คู่มือสร้าง Supabase และบัญชีเจ้าของร้านเริ่มต้น
+===============================================
+
+เอกสารนี้อ้างอิงพฤติกรรมจริงของไฟล์ SMART-POS-v1.0.5.html และ
+SMART-POS-v1.0.5.sql ในชุดติดตั้งนี้
+
+1) สร้าง Supabase Project
+- เปิด https://supabase.com/dashboard และเข้าสู่ระบบ
+- เลือก Organization > New project
+- ตั้งชื่อ SMART-POS และตั้ง Database password ที่แข็งแรง
+- เลือก Region ที่ใกล้ร้าน (แนะนำ Southeast Asia/Singapore หากมี)
+- กด Create new project และรอจน Database พร้อม
+
+2) ติดตั้ง SQL
+- เปิด Project > SQL Editor > New query
+- เปิดไฟล์ SMART-POS-v1.0.5.sql แล้วคัดลอกทั้งไฟล์
+- วางใน SQL Editor แล้ว Run หนึ่งครั้ง
+- หากติดตั้งสำเร็จจึงไปขั้นต่อไป
+- หากแจ้ง object ชนกัน ให้หยุด ห้าม DROP หรือลบ object ด้วยมือ ให้ใช้ Project ใหม่
+SQL นี้เป็น Fresh Install ไม่ใช่ Migration และไม่มีคำสั่ง DROP
+
+3) นำ URL และ Publishable key ไปใส่ในแอป
+- กด Connect ใน Dashboard หรือเปิด Project Settings > API Keys
+- คัดลอก Project URL
+- คัดลอก Publishable key (รูปแบบใหม่ขึ้นต้น sb_publishable_)
+- ใน SMART-POS เปิด ตั้งค่า > ฐานข้อมูล/Supabase กรอก URL และ Publishable key
+- กดทดสอบการเชื่อมต่อและบันทึก
+ห้ามใช้ Secret key หรือ service_role key ใน browser/HTML โดยเด็ดขาด
+ห้ามนำ Database password ไปกรอกในแอป
+
+4) ตั้งค่า URL ยืนยันอีเมล
+- ควรเปิดแอปผ่าน HTTPS URL ที่เชื่อถือได้ ไม่ใช่ file://
+- Supabase Dashboard > Authentication > URL Configuration
+- ตั้ง Site URL ให้เป็น URL หลักของแอป
+- เพิ่ม URL แอปที่ใช้จริงใน Redirect URLs แล้ว Save
+- URL ที่ไม่อยู่ในรายการอาจทำให้ลิงก์ยืนยันอีเมลกลับเข้าแอปไม่ได้
+
+5) สร้างบัญชีเจ้าของร้านคนแรก
+- เปิด SMART-POS > ตั้งค่าบัญชีร้าน/เข้าสู่ระบบร้าน > สมัครร้านใหม่
+- กรอกอีเมลที่ใช้งานได้จริง, รหัสผ่าน Supabase, ชื่อร้าน, ชื่อเจ้าของร้าน
+- กำหนด PIN เจ้าของร้าน 4 หลักและยืนยัน PIN
+- กดสมัครร้านใหม่
+- ถ้าระบบส่งอีเมลยืนยัน ให้เปิดอีเมลและกด Confirm/Verify
+- กลับเข้าแอป กรอกอีเมล/รหัสผ่านเดิม แล้วกดเข้าสู่ระบบร้าน
+- เมื่อเข้าสู่ระบบแล้ว แอปจะเรียก bootstrap_first_owner โดยใช้ session จริง
+  และสร้าง OWNER ใน public.app_users ให้โดยอัตโนมัติ
+
+ไม่ต้องสร้าง app_users ด้วยมือ และห้ามเรียก bootstrap_first_owner จาก SQL Editor
+เพราะ RPC นี้ต้องใช้ auth.uid() ของผู้ใช้ที่ล็อกอินอยู่
+
+6) ปิดการสมัครบัญชีสาธารณะ
+- หลังสร้าง OWNER สำเร็จ กลับ Dashboard > Authentication > Sign In / Providers
+- ปิด Allow new users to sign up / Enable Signups
+- อย่าปิด Email provider หรือการ Sign in
+- อุปกรณ์อื่นให้ใช้ Project URL และ Publishable key ชุดเดียวกัน แล้วเข้าสู่ระบบ
+  ด้วยอีเมล/รหัสผ่านเจ้าของร้านเดิม ไม่ต้องสร้างบัญชีใหม่
+
+7) ตรวจสอบผล
+- Authentication > Users: มีบัญชีอีเมลเจ้าของร้าน
+- Table Editor > app_users: มี OWNER เพียงหนึ่งรายการ
+- auth_user_id ใน app_users ต้องตรงกับ User ID ใน Authentication
+- ทดสอบเพิ่มสินค้าและซิงก์จากอุปกรณ์หลัก แล้วเข้าสู่ระบบอุปกรณ์อื่นเพื่อตรวจข้อมูล
+
+ข้อควรระวัง
+- อย่าเผยแพร่ Secret/service_role key หรือ Database password
+- Publishable key เป็นคีย์สำหรับแอปฝั่งผู้ใช้ แต่ RLS/Auth ในฐานข้อมูลยังจำเป็น
+- ถ้า OWNER มีอยู่แล้ว ห้ามสมัครบัญชีใหม่เพื่อยึดสิทธิ์
+- แพ็กเกจปัจจุบันยังเป็น PRE-RELEASE: SQL ยังไม่ได้ทดสอบ execute บน Supabase จริง
+  และระบบขาย/คืน/สต็อก/ซิงก์ยังต้องผ่านการทดสอบ end-to-end ก่อนรับเงินจริง
+
+เอกสารทางการ:
+https://supabase.com/dashboard
+https://supabase.com/docs/guides/getting-started/api-keys
+https://supabase.com/docs/guides/auth/redirect-urls
+https://supabase.com/docs/guides/security/production-checklist

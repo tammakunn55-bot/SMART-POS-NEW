@@ -1,0 +1,12 @@
+{
+  "name": "SMART-POS",
+  "short_name": "SMART-POS",
+  "description": "ระบบขายหน้าร้าน SMART-POS",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#4F46E5",
+  "lang": "th",
+  "icons": [{ "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

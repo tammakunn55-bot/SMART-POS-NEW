@@ -1,0 +1,6 @@
+SMART-POS v1.0.5 — PRE-RELEASE
+- SQL Fresh Install ไม่มีคำสั่ง DROP และหยุดเมื่อพบ object ชน
+- เพิ่มคู่มือสร้าง Supabase Project, ติดตั้ง SQL, ตั้งค่า Project URL/Publishable key
+- เพิ่มขั้นตอนสมัครบัญชีร้านครั้งแรก, ยืนยันอีเมล, bootstrap OWNER และปิด public signups
+- ยังไม่ผ่านการ execute SQL บน Supabase จริงและยังไม่ผ่าน end-to-end test
+- ห้ามใช้รับเงินจริงจนกว่าจะทดสอบครบ
