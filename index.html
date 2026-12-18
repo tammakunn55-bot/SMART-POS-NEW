@@ -2,7 +2,7 @@
 <html lang="th">
   <head>
     <meta charset="UTF-8">
-    <title>SMART-POS v1.0.7 Image Manager</title>
+    <title>SMART-POS v1.0.7</title>
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#0f172a">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -10,9 +10,11 @@
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="icon" type="image/svg+xml" href="./icon.svg">
     <style id="offline-readiness-style">
-      #offline-readiness-banner{position:sticky;top:0;z-index:25000;display:flex;align-items:center;justify-content:center;gap:5px;height:18px;padding:0 10px;overflow:hidden;white-space:nowrap;background:#dcfce7;color:#166534;font:700 10px/18px system-ui,sans-serif;border-bottom:1px solid #bbf7d0}
+      #offline-readiness-banner{position:sticky;top:0;z-index:25000;display:flex;align-items:center;justify-content:center;gap:5px;min-height:18px;height:auto;padding:3px 8px;overflow:visible;white-space:normal;flex-wrap:wrap;background:#dcfce7;color:#166534;font:700 10px/1.35 system-ui,sans-serif;border-bottom:1px solid #bbf7d0}
        header.sticky{top:19px!important}   /* หัวหน้าจอติดอยู่ใต้แถบสถานะ ไม่ถูกแถบทับตอนเลื่อน */
        #offline-readiness-banner #offline-status-label{overflow:hidden;text-overflow:ellipsis}
+      #offline-readiness-banner #offline-clear-failed{border:0;border-radius:999px;background:#be123c;color:#fff;padding:2px 8px;font:800 10px/1.5 system-ui,sans-serif;cursor:pointer}
+      #offline-readiness-banner #offline-clear-failed[hidden]{display:none}
       #offline-readiness-banner[data-state="offline"]{background:#fef3c7;color:#92400e;border-color:#fde68a}
       #offline-readiness-banner[data-state="error"]{background:#fee2e2;color:#991b1b;border-color:#fecaca}
       #offline-readiness-banner .offline-detail{display:none}
@@ -649,7 +651,7 @@ img, video { max-width: 100%; height: auto; }
     <!-- STARTUP SPLASH -->
     <div id="sync-splash-screen" style="position:fixed;inset:0;z-index:99999;background:#4f46e5;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-family:'Sarabun',sans-serif;">
       <div style="width:48px;height:48px;border:4px solid rgba(255,255,255,0.3);border-top-color:#fff;border-radius:50%;animation:sync-spin 0.8s linear infinite;"></div>
-      <p style="margin-top:16px;font-weight:700;font-size:14px;">SMART-POS v1.0.3</p>
+      <p style="margin-top:16px;font-weight:700;font-size:14px;">SMART-POS v1.0.7</p>
       <p style="margin-top:4px;font-size:11px;opacity:0.8;">กำลังโหลดระบบจัดการสินค้า รูปภาพ และฐานข้อมูล...</p>
       <style>@keyframes sync-spin { to { transform: rotate(360deg); } }</style>
     </div>
@@ -834,10 +836,7 @@ img, video { max-width: 100%; height: auto; }
               <button onclick="window.openImageManager()" class="bg-sky-600 hover:bg-sky-700 text-white px-3 py-2 rounded-xl text-xs font-bold btn-touch shadow-xs flex items-center gap-1">
                 🔍 ตรวจ/จัดการรูปใน Storage
               </button>
-              <button onclick="window.suggestProductGroups()" class="bg-amber-500 hover:bg-amber-600 text-white px-3 py-2 rounded-xl text-xs font-bold btn-touch shadow-xs flex items-center gap-1">
-                🤖 ตรวจหากลุ่มสินค้า
-              </button>
-              <button onclick="window.exportProductsToExcel()" class="bg-teal-600 hover:bg-teal-700 text-white px-3 py-2 rounded-xl text-xs font-bold btn-touch shadow-xs flex items-center gap-1">
+<button onclick="window.exportProductsToExcel()" class="bg-teal-600 hover:bg-teal-700 text-white px-3 py-2 rounded-xl text-xs font-bold btn-touch shadow-xs flex items-center gap-1">
                 📤 ส่งออก Excel
               </button>
               <button onclick="window.exportProductImagesZip()" class="bg-cyan-600 hover:bg-cyan-700 text-white px-3 py-2 rounded-xl text-xs font-bold btn-touch shadow-xs flex items-center gap-1">
@@ -976,19 +975,6 @@ img, video { max-width: 100%; height: auto; }
           </div>
         </div>
       </div>
-
-      <!-- MODAL: AUTO-DETECTED GROUP SUGGESTIONS -->
-      <div id="modal-group-suggestions" class="fixed inset-0 z-[185] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
-        <div class="bg-white w-full max-w-lg rounded-[2rem] p-5 shadow-2xl max-h-[85vh] overflow-y-auto no-scrollbar">
-          <div class="flex justify-between items-center mb-1">
-            <h3 class="text-base font-black text-slate-800">🤖 สินค้าที่ชื่อคล้ายกัน (แนะนำให้รวมกลุ่ม)</h3>
-            <button onclick="window.closeModal('modal-group-suggestions')" class="text-slate-400 font-bold hover:text-rose-500 text-lg btn-touch">✕</button>
-          </div>
-          <p class="text-[11px] text-slate-400 mb-3">ตรวจจากชื่อสินค้าที่เหมือนกันแต่ต่างกันที่ขนาด/สี/ตัวอักษรท้ายชื่อ — ตรวจสอบก่อนกดรวมทุกครั้ง ระบบไม่รวมให้อัตโนมัติ</p>
-          <div id="group-suggestions-list" class="space-y-2"></div>
-        </div>
-      </div>
-
       <!-- VIEW 3: GOODS RECEIPT & PO -->
       <section id="view-po-receive" class="view-content hidden fade-in space-y-4">
         <div class="flex justify-between items-center border-b pb-3">
@@ -2874,7 +2860,7 @@ window.formatMoney = formatMoney;
           window.retryFailedSyncOps();   // กดซิงค์เองถือว่าสั่งลองส่งรายการที่เคยล้มเหลวใหม่
           const res1 = await window.syncProductsToSupabase(true, true);
           const res2 = await window.syncTransactionsToSupabase(true);
-          const qres = await window.flushSyncQueue(true);
+          const qres = await window.SyncEngine.flush(true);
 
           // อย่าเรียก sync ซ้ำทันทีเมื่อรอบเงียบล้มเหลว เพราะเป็นสาเหตุให้คำขอซ้ำถี่
           // รายละเอียดข้อผิดพลาดจริงถูกเก็บใน _lastProductSyncError แล้ว
@@ -2994,7 +2980,10 @@ window.formatMoney = formatMoney;
       window.renderProductCard = function(p) {
         const isGroup = (p.variants || []).length > 1;
         // ภาพใหญ่เต็มความกว้างการ์ด (แทนกล่องเล็ก 80x80 เดิม) ให้ดูเหมือนการ์ดสินค้าในแอปช้อปปิ้งทั่วไป
-        const imgHtml = productImgHtml(p, 'w-full aspect-square');
+        const firstVariant = p.variants?.[0];
+        const cardImageProduct = firstVariant && (firstVariant.imageUrl || firstVariant.image)
+          ? { ...p, imageUrl: firstVariant.imageUrl || p.imageUrl, image: firstVariant.image || p.image } : p;
+        const imgHtml = productImgHtml(cardImageProduct, 'w-full aspect-square');
 
         if (!isGroup) {
           const v = p.variants?.[0];
@@ -3015,20 +3004,14 @@ window.formatMoney = formatMoney;
             </div>`;
         }
 
-        // Group card: one photo/name, badge shows how many sizes/colors, tap opens the picker.
-        // p.__virtual = จัดกลุ่มแค่ตอนแสดงผล (สินค้ายังแยกเรคคอร์ดกันจริงในฐานข้อมูล — ดู
-        // clusterForDisplay) ต้องเปิด picker คนละฟังก์ชันกับกลุ่มที่รวมจริงแล้ว เพราะ p.id ของการ์ด
-        // เสมือนนี้ไม่มีอยู่จริงใน db.products
-        const openPicker = p.__virtual
-          ? `window.openVirtualGroupPicker(${JSON.stringify(p._memberIds)})`
-          : `window.openVariantPicker('${p.id}')`;
+        // Product card: one database product record; its own variants open in the picker.
+        const openPicker = `window.openVariantPicker('${p.id}')`;
         const totalStock = p.variants.reduce((s, v) => s + (+v.stock || 0), 0);
         return `
           <div class="bg-white rounded-2xl border shadow-sm p-2.5 flex flex-col cursor-pointer btn-touch" onclick="${openPicker}">
             <div class="relative mb-1.5">
               ${imgHtml}
               <span class="absolute top-1 right-1 bg-indigo-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded-full shadow">${p.variants.length} แบบ</span>
-              ${p.__virtual ? `<span class="absolute top-1 left-1 bg-white/95 text-slate-500 text-[8px] font-bold px-1.5 py-0.5 rounded-full shadow border" title="ยังไม่ได้รวมกลุ่มจริงในระบบ — จัดกลุ่มให้ดูตอนนี้เฉยๆ">🔎 คล้ายกัน</span>` : ''}
             </div>
             <div class="font-bold text-[11px] text-center mb-1 text-slate-800 line-clamp-2">${escapeHTML(p.name)}</div>
             <div class="text-[9px] text-center ${totalStock > 0 ? 'text-emerald-600' : 'text-slate-400'} font-bold mb-1.5">${totalStock > 0 ? `รวมคงเหลือ ${roundStock(totalStock)} ชิ้น` : 'หมดทุกแบบ'}</div>
@@ -3040,28 +3023,13 @@ window.formatMoney = formatMoney;
       // price, and remaining quantity — navigated with the ‹ › arrows fixed to the left/right
       // screen edges (vertically centered) instead of scrolling a list. The ✂️ split-sale
       // shortcut appears next to "หยิบใส่ตะกร้า" only when the current size/color supports it.
-      let vpItems = []; // [{ productId, product, variantId, variant }] — uniform whether this is one product's own variants, or members of a display-only cluster (see clusterForDisplay)
+      let vpItems = []; // [{ productId, product, variantId, variant }] — variants belonging to one explicit parent product
       let vpIndex = 0;
 
       window.openVariantPicker = function(productId) {
         const p = db.products[productId];
         if (!p || !(p.variants || []).length) return;
         vpItems = p.variants.map(v => ({ productId, product: p, variantId: v.id, variant: v }));
-        vpIndex = 0;
-        window.renderVariantPicker();
-        const m = document.getElementById('modal-variant-picker');
-        m.classList.remove('hidden'); m.classList.add('flex');
-      };
-
-      // เหมือน openVariantPicker เป๊ะ แต่แต่ละ "รายการ" มาจากสินค้าคนละตัวกัน — ใช้ตอนกดการ์ดกลุ่ม
-      // เสมือนที่ clusterForDisplay จัดกลุ่มให้ตอนแสดงผลเท่านั้น (สินค้ายังแยกเรคคอร์ดกันจริงอยู่)
-      window.openVirtualGroupPicker = function(productIds) {
-        vpItems = (productIds || []).map(id => {
-          const p = db.products[id];
-          const v = p?.variants?.[0];
-          return (p && v) ? { productId: id, product: p, variantId: v.id, variant: v } : null;
-        }).filter(Boolean);
-        if (!vpItems.length) return;
         vpIndex = 0;
         window.renderVariantPicker();
         const m = document.getElementById('modal-variant-picker');
@@ -3083,7 +3051,9 @@ window.formatMoney = formatMoney;
         const hasFractions = (v.fractions || []).length > 0;
 
         document.getElementById('vp-title').textContent = `📏 ${p.name}`;
-        document.getElementById('vp-image-wrap').innerHTML = productImgHtml(p, 'w-full h-full', 'text-8xl flex items-center justify-center w-full h-full');
+        const variantImageProduct = (v.imageUrl || v.image)
+          ? { ...p, imageUrl: v.imageUrl || p.imageUrl, image: v.image || p.image } : p;
+        document.getElementById('vp-image-wrap').innerHTML = productImgHtml(variantImageProduct, 'w-full h-full', 'text-8xl flex items-center justify-center w-full h-full');
         document.getElementById('vp-variant-name').textContent = v.sizeName;
         document.getElementById('vp-variant-stock').innerHTML = out
           ? `<span class="text-rose-500">หมด</span>`
@@ -3221,72 +3191,11 @@ window.formatMoney = formatMoney;
       };
       window.addEventListener('resize', () => window.syncCategoryBarOffset());
 
-      // จัดกลุ่มสินค้าที่ "ยังไม่ได้รวมกลุ่มจริงในฐานข้อมูล" ให้แสดงรวมเป็นการ์ดเดียวตอนค้นหา/เลือก
-      // หมวดหมู่ — แค่ตอนแสดงผลเท่านั้น ไม่แก้ไขข้อมูลจริงเลย (ยังกด "🩺 จับกลุ่มสินค้าอัตโนมัติ" ในหน้า
-      // ตั้งค่าเพื่อรวมจริงถาวรได้เหมือนเดิม) ใช้ตรรกะตรวจจับชุดเดียวกับเครื่องมือนั้น
-      // (getProductBaseName) แต่เอาเฉพาะ 2 วิธีที่มั่นใจสูง — ชื่อคล้ายกันตามรูปแบบไซส์/สี/หน่วยที่รู้จัก
-      // และรูปภาพเดียวกันเป๊ะ — ไม่เอา fallback แบบคำนำหน้าคล้ายกัน (fuzzy) ที่หน้าตั้งค่าติดป้าย
-      // "ตรวจสอบก่อนรวม" ไว้ เพราะพลาดแล้วกระทบการขายจริงตรงๆ ต่างจากหน้าตั้งค่าที่แค่เป็นคำแนะนำ
-      function clusterForDisplay(products) {
-        const standalone = products.filter(p => (p.variants || []).length === 1);
-        const clustered = new Set();
-        const virtualGroups = [];
-
-        const byName = {};
-        standalone.forEach(p => {
-          const base = getProductBaseName(p.name);
-          if (base.length > 1) (byName[base] = byName[base] || []).push(p);
-        });
-        Object.entries(byName).forEach(([base, items]) => {
-          if (items.length < 2) return;
-          items.forEach(p => clustered.add(p.id));
-          virtualGroups.push({ label: base, items });
-        });
-
-        const byImage = {};
-        standalone.filter(p => !clustered.has(p.id)).forEach(p => {
-          const url = p.imageUrl;
-          if (url && /^(https?:|data:)/.test(url)) (byImage[url] = byImage[url] || []).push(p);
-        });
-        Object.values(byImage).forEach(items => {
-          if (items.length < 2) return;
-          items.forEach(p => clustered.add(p.id));
-          virtualGroups.push({ label: getProductBaseName(items[0].name) || items[0].name, items });
-        });
-
-        if (!virtualGroups.length) return products; // ทางลัด — ไม่มีอะไรให้จัดกลุ่มเพิ่ม
-
-        const idToVirtualCard = new Map();
-        virtualGroups.forEach(g => {
-          const card = {
-            __virtual: true,
-            id: 'vg-' + g.items.map(p => p.id).join('-'),
-            name: g.label,
-            imageUrl: g.items.find(p => p.imageUrl)?.imageUrl || null,
-            image: g.items.find(p => p.image)?.image || null,
-            variants: g.items.flatMap(p => p.variants || []),
-            _memberIds: g.items.map(p => p.id)
-          };
-          g.items.forEach(p => idToVirtualCard.set(p.id, card));
-        });
-
-        // คงลำดับเดิมของผลลัพธ์ไว้ (สำคัญตอนค้นหา — รายการที่ตรงสุดต้องขึ้นก่อนเหมือนเดิม ไม่ใช่ถูก
-        // ดันไปท้ายแถวเพราะถูกจัดกลุ่ม) โดยแทรกการ์ดกลุ่มเสมือน ณ ตำแหน่งของสมาชิกตัวแรกที่เจอ
-        const out = [];
-        const emitted = new Set();
-        products.forEach(p => {
-          const vcard = idToVirtualCard.get(p.id);
-          if (vcard) {
-            if (!emitted.has(vcard.id)) { out.push(vcard); emitted.add(vcard.id); }
-            return;
-          }
-          out.push(p);
-        });
-        return out;
-      }
-
+      // Explicit relational hierarchy only: never infer product groups from names or images.
+      // A product card represents exactly one db.products record; its variants are the
+      // records in that product's own variants array.
       window.renderProductGridResults = function(products, title) {
-        _lastProductList = clusterForDisplay(products);
+        _lastProductList = Array.isArray(products) ? products.slice() : [];
         _lastProductTitle = title;
         productGridPage = 0;
         window.renderProductGridPage();
@@ -3675,7 +3584,7 @@ window.formatMoney = formatMoney;
         } else {
           window.showToast('บันทึกบิลในเครื่องแล้ว — กำลังรอซิงก์ขึ้นคลาวด์');
         }
-        window.flushSyncQueue?.().catch(e => console.warn('Sale sync deferred:', e?.message || String(e)));
+        window.SyncEngine?.flush().catch(e => console.warn('Sale sync deferred:', e?.message || String(e)));
       };
 
       // (v10) การส่งบิลขึ้นเซิร์ฟเวอร์ย้ายไปที่คิวซิงค์ — ดู window.enqueueSync / runSale ในโมดูล v10 ท้ายไฟล์
@@ -4015,6 +3924,15 @@ window.formatMoney = formatMoney;
       // BULK SELECTION & ACTIONS (stock table)
       // ==========================================
       let selectedProductIds = new Set();
+      // Expose controlled accessors for the later stock-table enhancement script.
+      // The actual state remains owned by this application closure.
+      window.__stockTableState = {
+        get page(){ return stockPage; }, set page(v){ stockPage = Math.max(1, Number(v) || 1); },
+        get pageSize(){ return stockPageSize; }, set pageSize(v){ stockPageSize = Number(v) || 50; },
+        get sortBy(){ return stockSortBy; }, set sortBy(v){ stockSortBy = v; },
+        get sortDir(){ return stockSortDir; }, set sortDir(v){ stockSortDir = v; },
+        selected: selectedProductIds
+      };
 
       window.toggleProductSelection = function(pid, checked) {
         if (checked) selectedProductIds.add(pid); else selectedProductIds.delete(pid);
@@ -4149,7 +4067,7 @@ window.formatMoney = formatMoney;
         window.renderStockTable();
         window.renderSaleHome?.();
         window.showToast?.(`ปรับจำนวนคงเหลือสำเร็จ ${changed} รายการ`);
-        window.syncProductsToSupabase?.(true)?.then?.(ok => { if (ok) window.flushSyncQueue?.(); });
+        window.syncProductsToSupabase?.(true)?.then?.(ok => { if (ok) window.SyncEngine?.flush(); });
       };
 
       // ---- Merge selected products into one grouped product (shared with auto-suggestions) ----
@@ -4213,138 +4131,8 @@ window.formatMoney = formatMoney;
         window.showToast?.(`รวม ${count} รายการเป็นกลุ่ม "${groupName}" สำเร็จ`);
       };
 
-      // ---- Auto-detect likely groups by name (same base name, differing size/color/letter
-      // suffix) — always shown for review; nothing is merged automatically. ----
-      // ปรับเพิ่มรอบนี้ (เพื่อให้ "จับกลุ่มได้จริง" ตามที่แจ้งว่ายังจับไม่ค่อยเจอ):
-      //  - เดิมต้องมีช่องว่างคั่นก่อนตัวอักษรไซส์เท่านั้น ("เสื้อยืด XL" เจอ แต่ "เสื้อยืดXL" ไม่เจอ)
-      //    ตอนนี้คั่นด้วยช่องว่าง/ขีด/วงเล็บ/ไม่มีอะไรคั่นเลยก็เจอหมด
-      //  - เพิ่มการตัดวงเล็บท้ายชื่อทั้งก้อนออก เช่น "เสื้อยืด (สีแดง)" -> "เสื้อยืด"
-      //  - เพิ่ม fallback แบบ "คำนำหน้าเหมือนกันยาวพอสมควร" (longest common prefix) สำหรับชื่อที่
-      //    ไม่ตรง pattern สี/ไซส์/หน่วยเป๊ะเลย แต่ขึ้นต้นเหมือนกันมากจนน่าจะเป็นสินค้าเดียวกัน — วิธีนี้
-      //    มั่นใจน้อยกว่า จึงติดป้ายเตือนให้ตรวจสอบก่อนกดรวมเป็นพิเศษ (ระบบไม่รวมให้อัตโนมัติอยู่แล้ว)
-      function getProductBaseName(name) {
-        let base = (name || '').trim();
-        const colors = ['สีแดง', 'สีน้ำเงิน', 'สีเขียว', 'สีเหลือง', 'สีดำ', 'สีขาว', 'สีส้ม', 'สีชมพู', 'สีม่วง', 'สีเทา', 'สีน้ำตาล', 'สีทอง', 'สีเงิน', 'สีฟ้า', 'สีครีม'];
-        const thaiSizes = ['เล็กพิเศษ', 'ใหญ่พิเศษ', 'เล็ก', 'กลาง', 'ใหญ่'];
-        const unitNumberRe = /[\s\-\/]*\(?\d+(\.\d+)?\s*(\/\s*\d+(\.\d+)?)?\s*(x\s*\d+(\.\d+)?)?\s*(นิ้ว|หุน|มม\.?|ซม\.?|มล\.?|ลิตร|กก\.?|kg|g|mm|cm|ml|l)\)?\s*$/i;
-        // [\s\-\/,]* แทน \s+ เดิม: คั่นด้วยช่องว่าง/ขีด/สแลช/จุลภาค หรือ "ไม่คั่นเลย" ก็จับได้
-        const letterSizeRe = /[\s\-\/,]*\(?(XXXL|XXL|XL|L|M|S|XS)\)?\s*$/i;
-        const trailingParenRe = /\s*\([^()]{1,20}\)\s*$/; // วงเล็บท้ายชื่อ เช่น "(สีแดง)" "(เบอร์ 8)"
-
-        let changed = true, guard = 0;
-        while (changed && guard < 6) {
-          changed = false; guard++;
-          const colorHit = colors.find(c => base.endsWith(c) || base.endsWith(`(${c})`));
-          if (colorHit) { base = base.replace(new RegExp(`\\(?${colorHit}\\)?\\s*$`), '').trim(); changed = true; continue; }
-          const thaiSizeHit = thaiSizes.find(c => base.endsWith(c) || base.endsWith(`(${c})`));
-          if (thaiSizeHit) { base = base.replace(new RegExp(`\\(?${thaiSizeHit}\\)?\\s*$`), '').trim(); changed = true; continue; }
-          let stripped = base.replace(unitNumberRe, '').trim();
-          if (stripped && stripped !== base) { base = stripped; changed = true; continue; }
-          stripped = base.replace(letterSizeRe, '').trim();
-          if (stripped && stripped !== base) { base = stripped; changed = true; continue; }
-          stripped = base.replace(trailingParenRe, '').trim();
-          if (stripped && stripped !== base) { base = stripped; changed = true; continue; }
-        }
-        return base;
-      }
-
-      // Fallback แบบ "คำนำหน้าเหมือนกัน" สำหรับชื่อที่ไม่ตรง pattern สี/ไซส์ที่รู้จักเลย —
-      // ต้องยาวอย่างน้อย 4 ตัวอักษร และอย่างน้อย 60% ของชื่อที่สั้นกว่า ถึงจะถือว่าน่าจะเป็นกลุ่มเดียวกัน
-      function longestCommonPrefix(a, b) {
-        let i = 0;
-        while (i < a.length && i < b.length && a[i] === b[i]) i++;
-        return a.slice(0, i).trim();
-      }
-
-      // สองวิธีตรวจจับกลุ่มสินค้า:
-      //  1) ชื่อคล้ายกันแต่ท้ายชื่อมีขนาด/สี/หน่วยต่างกัน (getProductBaseName ตัดท้ายออก)
-      //  2) รูปภาพเดียวกันเป๊ะ (imageUrl ตรงกัน) — เผื่อกรณีชื่อไม่คล้ายกันเลยแต่ใช้รูปสินค้า
-      //     ใบเดียวกันเพราะเป็นของชิ้นเดียวกันจริงๆ (เช่นตั้งชื่อรุ่นไว้คนละแบบ)
-      // ถ้ากลุ่มไหนตรวจพบจากทั้งสองวิธีด้วยชุดสินค้าเดียวกันพอดี จะรวมเป็นการ์ดเดียว ไม่ขึ้นซ้ำ
-      window.suggestProductGroups = function() {
-        const candidates = Object.values(db.products).filter(p => (p.variants || []).length <= 1);
-
-        // วิธีที่ 1: ชื่อคล้ายกัน
-        const byName = {};
-        candidates.forEach(p => {
-          const base = getProductBaseName(p.name);
-          if (base.length > 1) (byName[base] = byName[base] || []).push(p);
-        });
-        const nameSuggestions = Object.entries(byName)
-          .filter(([, items]) => items.length > 1)
-          .map(([base, items]) => ({ label: base, reason: 'ชื่อคล้ายกัน', items }));
-
-        // วิธีที่ 2: รูปภาพเดียวกัน (เฉพาะรูปจริง ไม่ใช่ emoji ว่างๆ ที่จะชนกันมั่ว)
-        const byImage = {};
-        candidates.forEach(p => {
-          const url = p.imageUrl;
-          if (url && /^(https?:|data:)/.test(url)) (byImage[url] = byImage[url] || []).push(p);
-        });
-        const imageSuggestions = Object.values(byImage)
-          .filter(items => items.length > 1)
-          .map(items => ({ label: getProductBaseName(items[0].name) || items[0].name, reason: 'รูปภาพเดียวกัน', items }));
-
-        // รวมสองชุดแรก: ถ้าชุดสินค้า (id) เหมือนกันเป๊ะทั้งสองวิธี ให้โชว์ใบเดียวแต่บอกเหตุผลทั้งคู่
-        const merged = [];
-        const keyOf = items => items.map(p => p.id).sort().join(',');
-        [...nameSuggestions, ...imageSuggestions].forEach(sug => {
-          const key = keyOf(sug.items);
-          const existing = merged.find(m => keyOf(m.items) === key);
-          if (existing) { if (!existing.reason.includes(sug.reason)) existing.reason += ' + ' + sug.reason; }
-          else merged.push({ ...sug });
-        });
-
-        // วิธีที่ 3 (fallback, มั่นใจน้อยกว่า): ชื่อที่ไม่ตรง pattern สี/ไซส์ที่รู้จักเลย แต่ขึ้นต้น
-        // เหมือนกันยาวมากจนน่าจะเป็นสินค้าเดียวกัน — รันเฉพาะกับสินค้าที่ยังไม่ถูกจับกลุ่มได้จาก
-        // 2 วิธีแรก เพื่อไม่ขึ้นซ้ำ และต้องคำนำหน้าเหมือนกัน ≥60% ของชื่อที่สั้นกว่า (อย่างน้อย 4 ตัวอักษร)
-        // ถึงจะเสนอ ป้ายกำกับ "ตรวจสอบก่อนรวม" ให้เห็นชัดว่าความมั่นใจต่ำกว่าสองวิธีแรก
-        const alreadyGrouped = new Set(merged.flatMap(m => m.items.map(p => p.id)));
-        const remaining = candidates.filter(p => !alreadyGrouped.has(p.id));
-        const fuzzyGroups = [];
-        const usedInFuzzy = new Set();
-        for (let i = 0; i < remaining.length; i++) {
-          if (usedInFuzzy.has(remaining[i].id)) continue;
-          const cluster = [remaining[i]];
-          for (let j = i + 1; j < remaining.length; j++) {
-            if (usedInFuzzy.has(remaining[j].id)) continue;
-            const prefix = longestCommonPrefix(remaining[i].name, remaining[j].name);
-            const shorterLen = Math.min(remaining[i].name.length, remaining[j].name.length);
-            if (prefix.length >= 4 && prefix.length >= shorterLen * 0.6) cluster.push(remaining[j]);
-          }
-          if (cluster.length > 1) {
-            cluster.forEach(p => usedInFuzzy.add(p.id));
-            const label = cluster.reduce((a, b) => longestCommonPrefix(a, b.name), cluster[0].name);
-            fuzzyGroups.push({ label: label || cluster[0].name, reason: 'ชื่อคล้ายกันบางส่วน — ตรวจสอบก่อนรวม', items: cluster, lowConfidence: true });
-          }
-        }
-        merged.push(...fuzzyGroups);
-
-        const el = document.getElementById('group-suggestions-list');
-        el.innerHTML = merged.length ? merged.map(({ label, reason, items, lowConfidence }) => `
-          <div class="bg-slate-50 p-3 rounded-xl border text-xs ${lowConfidence ? 'border-amber-300' : ''}">
-            <div class="flex justify-between items-center mb-1.5 gap-2">
-              <div class="min-w-0">
-                <b class="text-slate-800">${escapeHTML(label)} <span class="text-slate-400 font-normal">(${items.length} รายการ)</span></b>
-                <div class="text-[9px] ${lowConfidence ? 'text-amber-600' : 'text-indigo-500'} font-bold">${lowConfidence ? '⚠️' : '🔎'} ${escapeHTML(reason)}</div>
-              </div>
-              <button onclick='window.applyGroupSuggestion(${JSON.stringify(items.map(p => p.id))}, ${JSON.stringify(label)})' class="flex-shrink-0 text-[10px] bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-2.5 py-1.5 rounded-lg btn-touch">✅ รวมกลุ่มนี้</button>
-            </div>
-            <div class="flex flex-wrap gap-1">${items.map(p => `<span class="bg-white border rounded-full px-2 py-0.5 text-[10px]">${escapeHTML(p.name)}</span>`).join('')}</div>
-          </div>
-        `).join('') : `<p class="text-center text-slate-400 font-bold py-6 text-xs">ไม่พบสินค้าที่ชื่อหรือรูปคล้ายกันพอจะจับกลุ่มได้ในตอนนี้</p>`;
-
-        document.getElementById('modal-group-suggestions').classList.remove('hidden');
-        document.getElementById('modal-group-suggestions').classList.add('flex');
-      };
-
-      window.applyGroupSuggestion = function(ids, base) {
-        if (!confirm(`รวม ${ids.length} รายการเป็นกลุ่ม "${base}"?`)) return;
-        if (!window.mergeProductsIntoGroup(ids, base)) return;
-        window.renderStockTable();
-        window.renderSaleHome?.();
-        window.showToast?.(`รวมกลุ่ม "${base}" สำเร็จ`);
-        window.suggestProductGroups(); // refresh the list — this group is now merged and gone
-      };
+      // Product grouping is explicit only. No name-prefix, suffix, or shared-image
+      // heuristics are allowed to merge or suggest unrelated product records.
 
       // ==========================================
       // GOODS RECEIPT & MASTER SETTINGS
@@ -5215,7 +5003,7 @@ window.formatMoney = formatMoney;
             : `บันทึกใบลดหนี้ ${creditNoteNo} เรียบร้อย: คืนเงิน ${formatMoney(refundTotal)}`);
         }
 
-        window.flushSyncQueue?.().catch(e =>
+        window.SyncEngine?.flush().catch(e =>
           console.warn('Return sync deferred:', e?.message || String(e))
         );
       };
@@ -5385,7 +5173,7 @@ window.formatMoney = formatMoney;
       const {categories:cats,products:prods,product_categories:links,product_variants:vars,product_fractions:fracs,customers:custs,bills}=results;
       window.db=window.db||{};
       // (v10) ส่งคิวที่ค้างให้เสร็จก่อน — ถ้ายังมีรายการค้าง จะไม่เอาสต็อก/ยอดหนี้จากเซิร์ฟเวอร์มาทับ (เพราะยังไม่รวมรายการเหล่านั้น)
-      await window.flushSyncQueue?.(true);
+      await window.SyncEngine?.flush(true);
       const _hasPending=(db.syncQueue||[]).length>0;
 
       // Categories — add any remote category not already present locally by name; never
@@ -5763,24 +5551,21 @@ window.persistDurably = async function(){
 };
 function _persistNow(){
   if(window.__factoryResetting)return;
-  let serialized='';
-  try{serialized=JSON.stringify(db,(k,v)=>k==='activeUser'?undefined:v);}catch(e){console.warn('State serialization failed',e);}
-  if(serialized){
-    idbPutSnapshot(serialized).then(()=>{
-      try{localStorage.removeItem('pos_full_db_state');localStorage.removeItem('pos_full_db_state_at');}catch(_e){}
-    }).catch(e=>{
-      console.warn('IndexedDB record persistence failed',e);
-      const now=Date.now();
-      if(now-_persistFailAlertAt>10000){_persistFailAlertAt=now;window.showAlert
-        ?window.showAlert('⚠️ บันทึกข้อมูลออฟไลน์ไม่สำเร็จ','IndexedDB ไม่สามารถบันทึกข้อมูลได้ กรุณาหยุดทำรายการและซิงก์/สำรองข้อมูลก่อนปิดแอป',true)
-        :alert('⚠️ บันทึกข้อมูลออฟไลน์ไม่สำเร็จ กรุณาซิงก์และสำรองข้อมูล');}
-    });
-  }else{
+  // Use the same durable IndexedDB path as financial operations; never create a
+  // second full-database localStorage copy.
+  window.persistDurably().then(result=>{
+    if(result?.ok)return;
     const now=Date.now();
     if(now-_persistFailAlertAt>10000){_persistFailAlertAt=now;window.showAlert
-      ?window.showAlert('⚠️ บันทึกข้อมูลไม่สำเร็จ','ไม่สามารถแปลงข้อมูลเพื่อบันทึกได้ กรุณาหยุดทำรายการและสำรองข้อมูล',true)
-      :alert('⚠️ บันทึกข้อมูลไม่สำเร็จ กรุณาสำรองข้อมูล');}
-  }
+      ?window.showAlert('⚠️ บันทึกข้อมูลออฟไลน์ไม่สำเร็จ','IndexedDB ไม่สามารถบันทึกข้อมูลได้ กรุณาหยุดทำรายการและซิงก์/สำรองข้อมูลก่อนปิดแอป',true)
+      :alert('⚠️ บันทึกข้อมูลออฟไลน์ไม่สำเร็จ กรุณาซิงก์และสำรองข้อมูล');}
+  }).catch(e=>{
+    console.warn('IndexedDB durable persistence failed',e);
+    const now=Date.now();
+    if(now-_persistFailAlertAt>10000){_persistFailAlertAt=now;window.showAlert
+      ?window.showAlert('⚠️ บันทึกข้อมูลออฟไลน์ไม่สำเร็จ','IndexedDB ไม่สามารถบันทึกข้อมูลได้ กรุณาหยุดทำรายการและซิงก์/สำรองข้อมูลก่อนปิดแอป',true)
+      :alert('⚠️ บันทึกข้อมูลออฟไลน์ไม่สำเร็จ กรุณาซิงก์และสำรองข้อมูล');}
+  });
 }
 // v1.0.5 PERF: persist() used to JSON.stringify the WHOLE db and write it to localStorage AND IndexedDB on every call
 // (18 call sites + once per queue operation). Calls within 400 ms are now merged into one write. Money transactions keep
@@ -5805,29 +5590,40 @@ try{
     // v1.0.3: if a later localStorage write failed (quota full) the IndexedDB snapshot is newer. Previously it was ignored
     // whenever any localStorage copy existed, so the newest bills/queue could vanish after a reload.
     const _localAt=+(localStorage.getItem('pos_full_db_state_at')||0);
-    window.__offlineRestorePromise=idbGetSnapshot().then(snapshot=>{
-      if(!snapshot||!_localAt||!(snapshot.savedAt-_localAt>2000)) return false;
-      const recovered=JSON.parse(snapshot.serialized||'null'); if(!recovered) return false;
-      Object.assign(window.db||{},recovered); if(window.db)window.db.activeUser=null;
+    window.__offlineRestorePromise=idbGetSnapshot().then(async snapshot=>{
+      if(snapshot&&_localAt&&(snapshot.savedAt-_localAt>2000)){
+        const recovered=JSON.parse(snapshot.serialized||'null'); if(!recovered) return false;
+        Object.assign(window.db||{},recovered); if(window.db)window.db.activeUser=null;
+        setTimeout(()=>{window.renderProducts?.();window.renderStockTable?.();window.renderSalesHistory?.();window.renderShiftStatusBar?.();window.refreshSyncBadge?.();window.smartPOSOfflineStatus?.refresh?.();},0);
+        console.warn('Recovered newer Smart POS state from IndexedDB snapshot');
+        window.showToast?.('กู้ข้อมูลล่าสุดจากสำรองในเครื่องแล้ว');
+      }else{
+        // One-time migration: preserve the legacy local copy in normalized IDB,
+        // then delete the oversized duplicate only after the IDB transaction succeeds.
+        await idbPutSnapshot(JSON.stringify(saved,(k,v)=>k==='activeUser'?undefined:v));
+      }
       try{localStorage.removeItem('pos_full_db_state');localStorage.removeItem('pos_full_db_state_at');}catch(e){}
-      setTimeout(()=>{window.renderProducts?.();window.renderStockTable?.();window.renderSalesHistory?.();window.renderShiftStatusBar?.();window.refreshSyncBadge?.();window.smartPOSOfflineStatus?.refresh?.();},0);
-      console.warn('Recovered newer Smart POS state from IndexedDB snapshot');
-      window.showToast?.('กู้ข้อมูลล่าสุดจากสำรองในเครื่องแล้ว');
       return true;
-    }).catch(e=>{console.warn('Offline snapshot compare unavailable',e);return false;});
+    }).catch(e=>{console.warn('Offline snapshot migration/restore unavailable; legacy copy retained for safety',e);return false;});
   }
   else {
-    Object.assign(window.db||{}, JSON.parse(localStorage.getItem('pos_enterprise_state')||'{}'));
-    // Recover the last durable snapshot when localStorage was cleared/evicted.
-    // Recovery is guarded against overwriting newer local state.
-    window.__offlineRestorePromise=idbGetSnapshot().then(snapshot=>{
-      if(!snapshot||localStorage.getItem('pos_full_db_state')) return false;
-      const recovered=JSON.parse(snapshot.serialized||'null');if(!recovered)return false;
-      Object.assign(window.db||{},recovered);if(window.db)window.db.activeUser=null;
-      try{localStorage.removeItem('pos_full_db_state');localStorage.removeItem('pos_full_db_state_at');}catch(e){}
-      setTimeout(()=>{window.persist?.();window.renderProducts?.();window.renderStockTable?.();window.renderSalesHistory?.();window.smartPOSOfflineStatus?.refresh?.();},0);
-      console.warn('Recovered Smart POS state from IndexedDB snapshot');return true;
-    }).catch(e=>{console.warn('Offline snapshot recovery unavailable',e);return false;});
+    const legacyState=JSON.parse(localStorage.getItem('pos_enterprise_state')||'{}');
+    Object.assign(window.db||{}, legacyState);
+    // Recover the normalized IndexedDB snapshot first; if none exists, migrate the
+    // legacy state and remove its localStorage copy only after a successful write.
+    window.__offlineRestorePromise=idbGetSnapshot().then(async snapshot=>{
+      if(snapshot){
+        const recovered=JSON.parse(snapshot.serialized||'null');
+        if(recovered){Object.assign(window.db||{},recovered);if(window.db)window.db.activeUser=null;}
+        try{localStorage.removeItem('pos_enterprise_state');}catch(e){}
+      }else if(legacyState&&Object.keys(legacyState).length){
+        await idbPutSnapshot(JSON.stringify(legacyState,(k,v)=>k==='activeUser'?undefined:v));
+        try{localStorage.removeItem('pos_enterprise_state');}catch(e){}
+      }
+      setTimeout(()=>{window.renderProducts?.();window.renderStockTable?.();window.renderSalesHistory?.();window.smartPOSOfflineStatus?.refresh?.();},0);
+      if(snapshot)console.warn('Recovered Smart POS state from IndexedDB snapshot');
+      return !!snapshot||!!(legacyState&&Object.keys(legacyState).length);
+    }).catch(e=>{console.warn('Offline snapshot recovery/migration unavailable; legacy copy retained for safety',e);return false;});
   }
 }catch(e){console.warn('Local state restore failed',e);}
 window.persist=persist;
@@ -6336,7 +6132,7 @@ window.saveProduct = async function() {
       }
     });
   }
-  window.syncProductsToSupabase?.(true)?.then?.(ok => { if (ok) window.flushSyncQueue?.(); });
+  window.syncProductsToSupabase?.(true)?.then?.(ok => { if (ok) window.SyncEngine?.flush(); });
 };
 
 window.deleteProduct = async id => {
@@ -7112,9 +6908,8 @@ document.addEventListener('DOMContentLoaded',()=>{ensure();window.renderStockTab
 <script>
 /* ==========================================
    BACKUP / RESTORE / FACTORY RESET
-   ทั้งสามฟังก์ชันทำงานกับ localStorage โดยตรงแล้วสั่ง location.reload() ให้แอปโหลดสถานะใหม่
-   ตั้งแต่ต้น แทนที่จะพยายามรีเซ็ตตัวแปร/หน้าจอทีละจุดเอง (แอปมีจุดเก็บ state กระจายอยู่หลายที่
-   reload สะอาดกว่าและชัวร์กว่าว่าทุกอย่างจะสอดคล้องกันแน่ๆ)
+   การกู้คืนข้อมูลเขียนลง normalized IndexedDB โดยตรง แล้ว reload เพื่อโหลดสถานะใหม่
+   ไม่สร้างสำเนาฐานข้อมูลก้อนใหญ่ใน localStorage
    ========================================== */
 (function(){
   const DB_KEY = 'pos_full_db_state';
@@ -7179,15 +6974,17 @@ document.addEventListener('DOMContentLoaded',()=>{ensure();window.renderStockTab
       );
       if (!sure) return;
 
-      try {
-        localStorage.setItem(DB_KEY, JSON.stringify(payload));
-        localStorage.removeItem(LEGACY_DB_KEY); // กันโหลดผิดคีย์เก่าทับของที่เพิ่งกู้คืนมา
-        window.showToast?.('กู้คืนข้อมูลสำเร็จ — กำลังโหลดแอปใหม่...');
-        setTimeout(() => location.reload(), 800);
-      } catch (e) {
-        console.error('restore failed', e);
-        window.showAlert?.('กู้คืนข้อมูลไม่สำเร็จ', 'พื้นที่จัดเก็บข้อมูลในเครื่องอาจเต็มหรือถูกบล็อก: ' + String(e.message || e), true);
-      }
+      (async()=>{
+        try {
+          await idbPutSnapshot(JSON.stringify(payload,(k,v)=>k==='activeUser'?undefined:v));
+          try{localStorage.removeItem(DB_KEY);localStorage.removeItem('pos_full_db_state_at');localStorage.removeItem(LEGACY_DB_KEY);}catch(_e){}
+          window.showToast?.('กู้คืนข้อมูลลง IndexedDB สำเร็จ — กำลังโหลดแอปใหม่...');
+          setTimeout(() => location.reload(), 800);
+        } catch (e) {
+          console.error('restore failed', e);
+          window.showAlert?.('กู้คืนข้อมูลไม่สำเร็จ', 'ไม่สามารถบันทึกข้อมูลลง IndexedDB ได้ ข้อมูลเดิมยังไม่ถูกลบ: ' + String(e.message || e), true);
+        }
+      })();
     };
     reader.onerror = () => window.showAlert?.('อ่านไฟล์ไม่สำเร็จ', 'ไม่สามารถอ่านไฟล์ที่เลือกได้ ลองเลือกไฟล์ใหม่อีกครั้ง', true);
     reader.readAsText(file);
@@ -7297,14 +7094,19 @@ document.addEventListener('DOMContentLoaded',()=>{ensure();window.renderStockTab
   window.isPreventNegativeStock = function () { return !!(window.db && db.settings && db.settings.preventNegativeStock); };
 
   // ---------- คิวซิงค์ ----------
-  // v1.0.8: ผู้ดูแลสั่งล้างคิวซิงก์เดิมทั้งหมดและเปิดระบบซิงก์ใหม่
+  // v1.0.8: ล้างคิวเก่าที่ผู้ดูแลสั่งเพียงครั้งเดียวเท่านั้น ห้ามล้างคิวใหม่ทุกครั้งที่เปิดแอป
   // ลบเฉพาะรายการในคิว ไม่ลบสินค้า/บิล/สต็อก/รูปภาพ หรือประวัติที่บันทึกในเครื่อง
   db.settings = db.settings || {};
-  const _clearedSyncQueueCount = Array.isArray(db.syncQueue) ? db.syncQueue.length : 0;
-  db.syncQueue = [];
-  db.settings.syncPaused = false;
-  if (window.persist) window.persist();
-  if (_clearedSyncQueueCount) console.info('[SmartPOS] Cleared old sync queue:', _clearedSyncQueueCount);
+  if (!db.settings.legacySyncQueueClearedV108) {
+    const _clearedSyncQueueCount = Array.isArray(db.syncQueue) ? db.syncQueue.length : 0;
+    db.syncQueue = [];
+    db.settings.syncPaused = false;
+    db.settings.legacySyncQueueClearedV108 = true;
+    if (_clearedSyncQueueCount) console.info('[SmartPOS] Cleared legacy sync queue once:', _clearedSyncQueueCount);
+    if (window.persist) window.persist();
+  } else {
+    db.syncQueue = Array.isArray(db.syncQueue) ? db.syncQueue : [];
+  }
   window.isSyncPaused = function () { return !!(db.settings && db.settings.syncPaused === true); };
   window.resumeSyncManually = function () {
     db.settings = db.settings || {};
@@ -7327,7 +7129,7 @@ document.addEventListener('DOMContentLoaded',()=>{ensure();window.renderStockTab
     if (window.flushPersist) window.flushPersist();   // v1.0.5: a queued money operation is written to disk immediately (only status/bookkeeping writes are debounced)
     window.refreshSyncBadge();
     // Keep new operations safely queued locally while emergency pause is active.
-    if (!noFlush && !window.isSyncPaused()) setTimeout(() => window.flushSyncQueue(), 0);
+    if (!noFlush && !window.isSyncPaused()) setTimeout(() => window.SyncEngine.flush(), 0);
   };
 
   window.syncQueueStats = function () {
@@ -7648,9 +7450,45 @@ document.addEventListener('DOMContentLoaded',()=>{ensure();window.renderStockTab
 
   let flushing = null;
   let _actorCache = null;   // v1.0.5: app_users lookup cached for 10 min per auth user
-  window.flushSyncQueue = function (quiet) {
+  // SyncEngine circuit breaker: stop a failing batch instead of hammering the device/network.
+  const SYNC_CB_LIMIT = 5;
+  const SYNC_CB_COOLDOWN_MS = 180000;
+  const SYNC_OP_MAX_TRIES = 5;
+  const SYNC_BACKOFF_BASE_MS = 2000;
+  const SYNC_BACKOFF_MAX_MS = 300000;
+  let _syncBackoffTimer = null;
+  let _syncBackoffAttempt = 0;
+  function syncIsTransient(err) {
+    const status = Number(err && (err.status || err.statusCode));
+    const code = String(err && err.code || '');
+    return isNetworkError(err) || status === 408 || status === 425 || status === 429 ||
+      status >= 500 || /^(40001|40P01|53300|57P01|57P02|57P03)$/.test(code);
+  }
+  function scheduleSyncBackoff() {
+    if (_syncBackoffTimer) clearTimeout(_syncBackoffTimer);
+    if (window.isSyncPaused?.() || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
+    const delay = Math.min(SYNC_BACKOFF_MAX_MS, SYNC_BACKOFF_BASE_MS * Math.pow(2, Math.min(_syncBackoffAttempt++, 8)));
+    _syncBackoffTimer = setTimeout(() => {
+      _syncBackoffTimer = null;
+      window.SyncEngine?.flush().catch(e => console.warn('[SmartPOS] Backoff sync deferred:', errMsg(e)));
+    }, delay);
+  }
+  let _syncConsecutiveFailures = Math.max(0, +(db.settings.syncConsecutiveFailures || 0));
+  let _syncCircuitOpenUntil = Math.max(0, +(db.settings.syncCircuitOpenUntil || 0));
+  window.syncEngineStatus = function () { return { circuitOpen: Date.now() < _syncCircuitOpenUntil, retryAt: _syncCircuitOpenUntil || null, consecutiveFailures: _syncConsecutiveFailures, deadLetters: (db.syncDeadLetter || []).length }; };
+  function archiveDeadLetter(op) {
+    db.syncDeadLetter = Array.isArray(db.syncDeadLetter) ? db.syncDeadLetter : [];
+    if (!db.syncDeadLetter.some(x => x.id === op.id)) {
+      db.syncDeadLetter.push(Object.assign({}, op, { deadLetterAt: Date.now() }));
+      if (db.syncDeadLetter.length > 500) db.syncDeadLetter.splice(0, db.syncDeadLetter.length - 500);
+    }
+  }
+  window.SyncEngine = window.SyncEngine || {};
+  window.SyncEngine.flush = function (quiet) {
     // Hard stop: do not contact Supabase or retry any queued operation.
     if (window.isSyncPaused?.()) return Promise.resolve(window.syncQueueStats());
+    if (Date.now() < _syncCircuitOpenUntil) return Promise.resolve(window.syncQueueStats());
+    if (_syncCircuitOpenUntil) { _syncCircuitOpenUntil = 0; db.settings.syncCircuitOpenUntil = 0; _syncConsecutiveFailures = 0; db.settings.syncConsecutiveFailures = 0; if (window.persist) window.persist(); }
     if (flushing) return flushing;
     flushing = (async () => {
       // Avoid auth/network calls while the browser reports offline. Keep every op queued.
@@ -7659,7 +7497,7 @@ document.addEventListener('DOMContentLoaded',()=>{ensure();window.renderStockTab
       if (!c) return window.syncQueueStats();
       let sess;
       try { sess = await c.auth.getSession(); }
-      catch (e) { if (isNetworkError(e)) return window.syncQueueStats(); throw e; }
+      catch (e) { if (syncIsTransient(e)) { scheduleSyncBackoff(); return window.syncQueueStats(); } throw e; }
       if (!(sess && sess.data && sess.data.session)) return window.syncQueueStats();
       db.syncQueue = db.syncQueue || [];
       let authActor = null;   // resolve the signed-in app_users row once per flush
@@ -7691,23 +7529,42 @@ document.addEventListener('DOMContentLoaded',()=>{ensure();window.renderStockTab
           }
         } catch (actorCheckError) {
           // Connection dropped mid-check: keep the op pending and retry later — never mark it failed.
-          if (isNetworkError(actorCheckError)) { if (window.persist) window.persist(); return window.syncQueueStats(); }
+          if (syncIsTransient(actorCheckError)) { if (window.persist) window.persist(); scheduleSyncBackoff(); return window.syncQueueStats(); }
           op.lastError = errMsg(actorCheckError);
           op.status = 'failed';
-          console.warn('sync actor verification failed', op.type, op.lastError);
+          archiveDeadLetter(op);
+          console.warn('sync actor verification failed; moved to Dead-Letter Queue', op.type, op.lastError);
           if (window.persist) window.persist();
           continue;
         }
         let retriedAfterCatalog = false;
         for (;;) {
           try {
+            if (!RUNNERS[op.type]) throw new Error('ไม่รู้จักชนิดรายการซิงก์: ' + String(op.type));
             await RUNNERS[op.type](c, op.payload || {});
+            _syncConsecutiveFailures = 0;
+            _syncBackoffAttempt = 0;
+            db.settings.syncConsecutiveFailures = 0;
+            if (Date.now() >= _syncCircuitOpenUntil) { _syncCircuitOpenUntil = 0; db.settings.syncCircuitOpenUntil = 0; }
             db.syncQueue = db.syncQueue.filter(x => x.id !== op.id);
             break;
           } catch (err) {
             op.lastError = errMsg(err);
-            if (isNetworkError(err)) { if (window.persist) window.persist(); return window.syncQueueStats(); }   // ออฟไลน์: หยุดแล้วลองรอบหน้า
+            if (syncIsTransient(err)) {
+              if (window.persist) window.persist();
+              _syncConsecutiveFailures++;
+              db.settings.syncConsecutiveFailures = _syncConsecutiveFailures;
+              if (_syncConsecutiveFailures >= SYNC_CB_LIMIT) {
+                _syncCircuitOpenUntil = Date.now() + SYNC_CB_COOLDOWN_MS;
+                db.settings.syncCircuitOpenUntil = _syncCircuitOpenUntil;
+                if (window.persist) window.persist();
+                console.warn('[SmartPOS] Circuit Breaker opened for 180 seconds');
+              } else scheduleSyncBackoff();
+              return window.syncQueueStats();
+            }
             op.tries = (op.tries || 0) + 1;
+            _syncConsecutiveFailures++;
+            db.settings.syncConsecutiveFailures = _syncConsecutiveFailures;
             if (!retriedAfterCatalog && op.type !== 'delete' && op.type !== 'payap' && looksLikeMissingRef(err)) {   // อาจเพราะสินค้า/ลูกค้ายังไม่ขึ้นเซิร์ฟเวอร์ — ซิงค์แคตตาล็อกก่อนลองอีกครั้ง
               retriedAfterCatalog = true;
               let catalogOk = false;
@@ -7715,24 +7572,37 @@ document.addEventListener('DOMContentLoaded',()=>{ensure();window.renderStockTab
               if (catalogOk) continue;
               op.lastError += ' | ซิงค์ข้อมูลสินค้าอ้างอิงไม่สำเร็จ: ' + (window._lastProductSyncError?.message || 'ถูกพักการลองซ้ำชั่วคราว');
               op.status = 'failed';
+              if ((op.tries || 0) >= SYNC_OP_MAX_TRIES) archiveDeadLetter(op);
               console.warn('sync op stopped because catalog sync failed', op.type, op.lastError);
               break;
             }
             op.status = 'failed';
-            console.warn('sync op failed', op.type, op.lastError);
+            archiveDeadLetter(op);
+            console.warn('sync op moved to Dead-Letter Queue', op.type, op.lastError);
+            if (_syncConsecutiveFailures >= SYNC_CB_LIMIT) {
+              _syncCircuitOpenUntil = Date.now() + SYNC_CB_COOLDOWN_MS;
+              db.settings.syncCircuitOpenUntil = _syncCircuitOpenUntil;
+              if (window.persist) window.persist();
+              console.warn('[SmartPOS] Sync circuit breaker opened for 180 seconds');
+            }
             break;
           }
         }
         if (window.persist) window.persist();
+        if (Date.now() < _syncCircuitOpenUntil) break;
       }
       return window.syncQueueStats();
     })().finally(() => { flushing = null; window.refreshSyncBadge(); });
     return flushing;
   };
+  // Backward-compatible external alias; internal callers use SyncEngine.flush().
+  window.flushSyncQueue = (...args) => window.SyncEngine.flush(...args);
 
   window.retryFailedSyncOps = function () {
     if (window.isSyncPaused?.()) return false;
-    (db.syncQueue || []).forEach(o => { if (o.status === 'failed') { o.status = 'pending'; o.tries = 0; } });
+    const deadIds = new Set((db.syncDeadLetter || []).map(o => o.id));
+    // Automatic/background retries must never requeue dead-lettered operations.
+    (db.syncQueue || []).forEach(o => { if (o.status === 'failed' && !deadIds.has(o.id)) { o.status = 'pending'; o.tries = 0; } });
     if (window.persist) window.persist();
   };
 
@@ -7757,6 +7627,9 @@ document.addEventListener('DOMContentLoaded',()=>{ensure();window.renderStockTab
     if (window.isSyncPaused?.()) return false;
     const op = (db.syncQueue || []).find(o => o.id === opId);
     if (!op) return;
+    // Calling this from the failed-items manager is an explicit human retry.
+    // Remove the matching archive marker so future automatic retries can be considered normally.
+    if (db.syncDeadLetter) db.syncDeadLetter = db.syncDeadLetter.filter(x => x.id !== opId);
     if (attachCurrentShift && db.currentShift) {
       if (op.type === 'sale') { const b = (db.bills || []).find(x => x.id === (op.payload || {}).billId); if (b && !b.shiftId) b.shiftId = db.currentShift.id; }
       else if (op.payload && !op.payload.shiftId) op.payload.shiftId = db.currentShift.id;
@@ -7764,7 +7637,7 @@ document.addEventListener('DOMContentLoaded',()=>{ensure();window.renderStockTab
     op.status = 'pending'; op.tries = 0;
     if (window.persist) window.persist();
     window.refreshSyncBadge();
-    window.flushSyncQueue().catch(e => console.warn('retry deferred:', errMsg(e)));
+    window.SyncEngine.flush().catch(e => console.warn('retry deferred:', errMsg(e)));
   };
 
   window.exportSyncFailures = function () {
@@ -7772,7 +7645,7 @@ document.addEventListener('DOMContentLoaded',()=>{ensure();window.renderStockTab
       const bill = o.type === 'sale' ? (db.bills || []).find(b => b.id === (o.payload || {}).billId) : null;
       return { op: o, bill: bill || null };
     });
-    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), failed, discarded: db.syncDiscarded || [] }, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), failed, deadLetter: db.syncDeadLetter || [], discarded: db.syncDiscarded || [] }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = 'smart-pos-sync-failures-' + window.todayKey() + '.json';
     document.body.appendChild(a); a.click(); a.remove();
@@ -7798,7 +7671,7 @@ document.addEventListener('DOMContentLoaded',()=>{ensure();window.renderStockTab
     if (!failed.length) { m.style.display = 'none'; return; }
     m.innerHTML = '<div style="background:#fff;border-radius:16px;width:100%;max-width:520px;max-height:88vh;display:flex;flex-direction:column;overflow:hidden">'
       + '<div style="padding:14px 16px;border-bottom:1px solid #e2e8f0;font-weight:800;color:#be123c">⚠️ รายการที่ส่งขึ้นเซิร์ฟเวอร์ไม่ผ่าน (' + failed.length + ')</div>'
-      + '<div style="padding:8px 16px;font-size:12px;color:#475569">แก้สาเหตุแล้วกด "ลองใหม่" หรือกด "ข้าม" เพื่อเก็บไว้ในเครื่องโดยไม่ส่งขึ้นเซิร์ฟเวอร์ (ยอดบนเซิร์ฟเวอร์จะไม่รวมรายการนั้น) รายการที่ข้ามจะถูกเก็บไว้ในไฟล์ส่งออกได้</div>'
+      + '<div style="padding:8px 16px;font-size:12px;color:#475569">แก้สาเหตุแล้วกด "ลองใหม่" หรือกด "ข้าม" เพื่อเก็บไว้ในเครื่องโดยไม่ส่งขึ้นเซิร์ฟเวอร์ (ยอดบนเซิร์ฟเวอร์จะไม่รวมรายการนั้น) รายการ Dead-Letter จะไม่ถูกลองซ้ำอัตโนมัติ และต้องกดลองใหม่ด้วยตนเอง</div>'
       + '<div id="sync-failed-list" style="overflow:auto;padding:0 16px 8px;display:flex;flex-direction:column;gap:8px"></div>'
       + '<div style="padding:12px 16px;border-top:1px solid #e2e8f0;display:flex;gap:8px">'
       + '<button type="button" data-act="export" style="flex:1;padding:10px;border-radius:12px;background:#e2e8f0;font-weight:700">⬇️ ส่งออก</button>'
@@ -7809,7 +7682,8 @@ document.addEventListener('DOMContentLoaded',()=>{ensure();window.renderStockTab
       const needsShift = (o.type === 'sale' && !((db.bills || []).find(b => b.id === p.billId) || {}).shiftId) || ((o.type === 'payment' || o.type === 'return' || o.type === 'payap') && !p.shiftId);
       const row = document.createElement('div');
       row.style.cssText = 'border:1px solid #fecdd3;background:#fff1f2;border-radius:12px;padding:10px;font-size:12px';
-      row.innerHTML = '<div style="font-weight:800;color:#9f1239">' + esc(labels[o.type] || o.type) + ' ' + esc(p.billId || p.returnRef || p.receiptId || p.kind || '') + '</div>'
+      const isDeadLetter = (db.syncDeadLetter || []).some(x => x.id === o.id);
+      row.innerHTML = '<div style="font-weight:800;color:#9f1239">' + (isDeadLetter ? '🧱 Dead-Letter • ' : '') + esc(labels[o.type] || o.type) + ' ' + esc(p.billId || p.returnRef || p.receiptId || p.kind || '') + '</div>'
         + '<div style="color:#be123c;margin:4px 0;word-break:break-word">' + esc(o.lastError || 'ไม่ทราบสาเหตุ') + '</div>'
         + '<div style="display:flex;gap:6px;flex-wrap:wrap">'
         + '<button type="button" data-act="retry" style="padding:6px 10px;border-radius:10px;background:#059669;color:#fff;font-weight:700">ลองใหม่</button>'
@@ -7843,9 +7717,12 @@ document.addEventListener('DOMContentLoaded',()=>{ensure();window.renderStockTab
     } catch (e) { return isMissingRpc(e) ? 0 : null; }
   };
 
-  // ลองส่งเมื่อกลับมาออนไลน์ และทุก 60 วินาที
-  window.addEventListener('online', () => window.flushSyncQueue());
-  setInterval(() => { if (navigator.onLine !== false && (db.syncQueue || []).some(o => o.status !== 'failed')) window.flushSyncQueue().catch(e => console.warn('Background sync deferred:', errMsg(e))); }, 60000);
+  // Single event-driven wake-up; no periodic sync polling.
+  window.addEventListener('online', () => {
+    if (_syncBackoffTimer) { clearTimeout(_syncBackoffTimer); _syncBackoffTimer = null; }
+    _syncBackoffAttempt = 0;
+    if (Date.now() >= _syncCircuitOpenUntil) window.SyncEngine.flush().catch(e => console.warn('Online sync deferred:', errMsg(e)));
+  });
 
   // ---------- PIN: PBKDF2 + salt, จำกัดจำนวนครั้งที่ลองผิด ----------
   const hex = (u8) => Array.from(u8).map(b => b.toString(16).padStart(2, '0')).join('');
@@ -7881,7 +7758,7 @@ document.addEventListener('DOMContentLoaded',()=>{ensure();window.renderStockTab
   // บิลที่สร้างก่อนอัปเกรด (ไม่มีธง) ถือว่าซิงค์แล้ว — ก่อนอัปเกรดให้กดซิงค์ด้วยเวอร์ชันเดิมให้เรียบร้อยก่อน
   (db.bills || []).forEach(b => { if (!b._syncedViaRPC && !b._rpcPending && !b._syncSkipped) { b._syncedViaRPC = true; b._legacy = true; } });
   window.refreshSyncBadge();
-  setTimeout(() => window.flushSyncQueue(), 3000);
+  setTimeout(() => window.SyncEngine.flush(), 3000);
   // Service Worker registration is centralized in offline-readiness-runtime below.
 })();
 </script>
@@ -7931,7 +7808,7 @@ document.addEventListener('DOMContentLoaded',()=>{ensure();window.renderStockTab
       detail.textContent=online?'ออนไลน์ — บิลใหม่จะเข้าคิวซิงก์กับ Supabase':'ออฟไลน์ — ใช้ข้อมูลที่มีในเครื่อง; ตรวจคิวซิงก์ก่อนปิดแอป';
     }
   }
-  window.addEventListener('online',function(){render(); if(window.flushSyncQueue) setTimeout(function(){try{window.flushSyncQueue();}catch(e){}},1200);});
+  window.addEventListener('online',function(){render();});
   window.addEventListener('offline',render);
   window.addEventListener('storage',render);
   document.addEventListener('visibilitychange',function(){if(!document.hidden)render();});
@@ -8292,7 +8169,7 @@ let syncT=null;
 function commit(){
   try{window.persist&&window.persist();}catch(e){console.warn(e);}
   clearTimeout(syncT);
-  syncT=setTimeout(()=>{ try{ const r=window.syncProductsToSupabase&&window.syncProductsToSupabase(true); Promise.resolve(r).then(ok=>{ if(ok && window.flushSyncQueue) return window.flushSyncQueue(); }).catch(()=>{}); }catch(e){}
+  syncT=setTimeout(()=>{ try{ const r=window.syncProductsToSupabase&&window.syncProductsToSupabase(true); Promise.resolve(r).then(ok=>{ if(ok && window.SyncEngine) return window.SyncEngine.flush(); }).catch(()=>{}); }catch(e){}
     try{window.renderStockTable&&window.renderStockTable();window.renderSaleHome&&window.renderSaleHome();}catch(e){} },1500);
 }
 async function removeFiles(paths){
@@ -8500,20 +8377,33 @@ window.__headerTips={TIPS:TIPS};
     try { audio = new Ctx(); } catch(_) { audio = null; }
     return audio;
   }
-  function beep(){
-    if (!soundOn) return;
-    var ctx = getAudio(); if (!ctx) return;
+  function tone(frequency, duration, volume){
+    var ctx = getAudio(); if (!ctx) return false;
     try {
-      if (ctx.state === 'suspended') ctx.resume();
-      var osc = ctx.createOscillator(), gain = ctx.createGain();
-      osc.type = 'sine'; osc.frequency.value = 660;
-      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.035, ctx.currentTime + 0.008);
-      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.055);
+      if (ctx.state === 'suspended') { var resumed = ctx.resume(); if (resumed && resumed.catch) resumed.catch(function(){}); }
+      var osc = ctx.createOscillator(), gain = ctx.createGain(), now = ctx.currentTime;
+      osc.type = 'sine'; osc.frequency.setValueAtTime(frequency || 660, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.001, volume || 0.035), now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + Math.max(0.04, duration || 0.06));
       osc.connect(gain); gain.connect(ctx.destination);
-      osc.start(); osc.stop(ctx.currentTime + 0.06);
-    } catch(_) {}
+      osc.start(now); osc.stop(now + Math.max(0.045, duration || 0.06));
+      return true;
+    } catch(_) { return false; }
   }
+  function beep(){ if (soundOn) tone(660, 0.06, 0.035); }
+  // Offline-first synthesized POS sounds; no external audio files or network requests.
+  window.POSAudio = window.POSAudio || {
+    play: function(kind){
+      if (!soundOn) return false;
+      var presets = { click:[[660,0.055]], success:[[740,0.07],[988,0.09]], warning:[[440,0.10],[330,0.12]], error:[[330,0.12],[220,0.16]], scan:[[880,0.045]] };
+      var seq = presets[kind] || presets.click;
+      seq.forEach(function(t,i){ window.setTimeout(function(){ if(soundOn) tone(t[0],t[1],0.035); }, i * 95); });
+      return true;
+    },
+    setEnabled: function(v){ soundOn = !!v; try { localStorage.setItem(soundKey, soundOn ? '1' : '0'); } catch(_) {} paintSoundButton(); return soundOn; },
+    isEnabled: function(){ return soundOn; }
+  };
   function paintSoundButton(){
     var b = document.getElementById('sp-sound-toggle');
     if (!b) return;
@@ -8611,6 +8501,12 @@ window.__headerTips={TIPS:TIPS};
 <script id="smart-pos-grouping-and-table-patch">
 (function() {
   'use strict';
+  // Public escaping helper used by this isolated enhancement script.
+  if (typeof window.escapeHTML !== 'function') {
+    window.escapeHTML = function(value) {
+      return String(value == null ? '' : value).replace(/[&<>\"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[ch]));
+    };
+  }
 
   // ------------------------------------------------------------
   // 1. เพิ่มตัวเลือก 50, 100, 200, 500, ทั้งหมด ใน Dropdown ตารางสต็อก
@@ -8665,16 +8561,14 @@ window.__headerTips={TIPS:TIPS};
     const tbody = document.getElementById('stock-table-body');
     if (!tbody) return;
 
-    // ใช้ state ชุดเดียวกับระบบแบ่งหน้า/เรียงลำดับเดิม ป้องกันค่าหน้าจอกับค่าจริงไม่ตรงกัน
-    if (typeof stockPage === 'undefined') stockPage = 1;
-    if (typeof stockPageSize === 'undefined') stockPageSize = 50;
-    if (typeof stockSortBy === 'undefined') stockSortBy = 'name';
-    if (typeof stockSortDir === 'undefined') stockSortDir = 'asc';
-    if (typeof selectedProductIds === 'undefined') selectedProductIds = new Set();
+    // Use the owning app's closure state through the explicit accessor object.
+    const state = window.__stockTableState;
+    if (!state) { console.error('[SmartPOS] stock table state is unavailable'); return; }
+    const selectedProductIds = state.selected;
 
     const filterKey = [search, catFilter, statusFilter, typeFilter].join('|');
     if (filterKey !== window._stockPatchFilterKey) {
-      stockPage = 1;
+      state.page = 1;
       selectedProductIds.clear();
       window._stockPatchFilterKey = filterKey;
     }
@@ -8694,8 +8588,8 @@ window.__headerTips={TIPS:TIPS};
 
     // แสดงลูกศรคอลัมน์ที่กำลังเรียง
     document.querySelectorAll('[id^="sort-arrow-"]').forEach(el => { el.textContent = ''; });
-    const arrow = document.getElementById('sort-arrow-' + stockSortBy);
-    if (arrow) arrow.textContent = stockSortDir === 'desc' ? '▼' : '▲';
+    const arrow = document.getElementById('sort-arrow-' + state.sortBy);
+    if (arrow) arrow.textContent = state.sortDir === 'desc' ? '▼' : '▲';
 
     const products = Object.values(window.db?.products || {});
     const rows = [];
@@ -8705,13 +8599,14 @@ window.__headerTips={TIPS:TIPS};
       const isGroup = variants.length > 1;
 
       variants.forEach((v, vIdx) => {
-        const sku = String(
-          v.sku ||
-          (p.code ? (isGroup ? `${p.code}-${String(vIdx + 1).padStart(2, '0')}` : p.code) : p.id || '')
-        );
+        const details = window.getVariantDetails?.(p.id, v.id);
+        if (!details) return;
+        // แสดง SKU ของ variant จริงเท่านั้น ไม่ใช้ p.code แทนทุกขนาด
+        // เพราะจะทำให้ SKU ของทุกรุ่นในกลุ่มแสดงซ้ำกัน
+        const sku = details.sku;
         const productName = String(p.name || '');
-        const barcode = String(v.barcode || '');
-        const sizeName = String(v.sizeName || 'ปกติ');
+        const barcode = details.barcode;
+        const sizeName = details.sizeName;
         const searchText = [productName, sku, p.code || '', barcode, sizeName]
           .join(' ').toLocaleLowerCase('th');
 
@@ -8732,12 +8627,16 @@ window.__headerTips={TIPS:TIPS};
         else if (statusFilter === 'OUT') statusMatch = isOut;
         else if (statusFilter === 'NORMAL') statusMatch = !isOut && !isBelowMin;
 
-        const photoUrl = v.imageUrl || p.imageUrl || '';
+        const rawVariantImage = String(v.imageUrl || v.image || '');
+        const rawParentImage = String(p.imageUrl || p.image || '');
+        const isImageUrl = value => /^(https?:\/\/|data:image\/|blob:)/i.test(String(value || ''));
+        const photoUrl = details.imageUrl;
+        const hasRealImage = !!photoUrl || isImageUrl(rawVariantImage) || isImageUrl(rawParentImage);
         const hasFraction = Array.isArray(v.fractions) && v.fractions.length > 0;
         let typeMatch = true;
         if (typeFilter === 'GROUP') typeMatch = isGroup;
         else if (typeFilter === 'SINGLE') typeMatch = !isGroup;
-        else if (typeFilter === 'NO_IMAGE') typeMatch = !photoUrl && !(v.image || p.image);
+        else if (typeFilter === 'NO_IMAGE') typeMatch = !hasRealImage;
         else if (typeFilter === 'HAS_FRACTION') typeMatch = hasFraction;
 
         if (searchText.includes(search) && categoryMatch && statusMatch && typeMatch) {
@@ -8750,7 +8649,7 @@ window.__headerTips={TIPS:TIPS};
     });
 
     // เรียงข้อมูลให้ตรงกับหัวตารางทุกคอลัมน์ที่กดเรียงได้
-    const direction = stockSortDir === 'desc' ? -1 : 1;
+    const direction = state.sortDir === 'desc' ? -1 : 1;
     const numberCompare = (a, b) => (Number(a) || 0) - (Number(b) || 0);
     const textCompare = (a, b) => String(a ?? '').localeCompare(String(b ?? ''), 'th', {
       numeric: true, sensitivity: 'base'
@@ -8772,7 +8671,7 @@ window.__headerTips={TIPS:TIPS};
       ),
       cat: (a, b) => textCompare(a.p.cat?.[0] || '', b.p.cat?.[0] || '')
     };
-    if (sorters[stockSortBy]) rows.sort((a, b) => sorters[stockSortBy](a, b) * direction);
+    if (sorters[state.sortBy]) rows.sort((a, b) => sorters[state.sortBy](a, b) * direction);
 
     const totalRows = rows.length;
     const totalStockValue = rows.reduce(
@@ -8790,10 +8689,10 @@ window.__headerTips={TIPS:TIPS};
     }
 
     // รองรับ 25/50/100/200/500/ทั้งหมด (99999)
-    const pageSize = Math.max(1, Number(stockPageSize) || 50);
+    const pageSize = Math.max(1, Number(state.pageSize) || 50);
     const totalPages = Math.max(1, Math.ceil(totalRows / pageSize));
-    stockPage = Math.max(1, Math.min(Number(stockPage) || 1, totalPages));
-    const startIndex = (stockPage - 1) * pageSize;
+    state.page = Math.max(1, Math.min(Number(state.page) || 1, totalPages));
+    const startIndex = (state.page - 1) * pageSize;
     const pageRows = rows.slice(startIndex, startIndex + pageSize);
 
     const pageSummary = document.getElementById('stock-page-summary');
@@ -8807,11 +8706,11 @@ window.__headerTips={TIPS:TIPS};
         ? `แสดง ${startIndex + 1}-${Math.min(startIndex + pageRows.length, totalRows)} จาก ${totalRows.toLocaleString('th-TH')} รายการ`
         : 'แสดง 0 รายการ';
     }
-    if (pageIndicator) pageIndicator.textContent = `หน้า ${stockPage}/${totalPages}`;
-    if (prevButton) prevButton.disabled = stockPage <= 1;
-    if (nextButton) nextButton.disabled = stockPage >= totalPages;
-    if (sizeSelect && sizeSelect.value !== String(stockPageSize)) {
-      sizeSelect.value = String(stockPageSize);
+    if (pageIndicator) pageIndicator.textContent = `หน้า ${state.page}/${totalPages}`;
+    if (prevButton) prevButton.disabled = state.page <= 1;
+    if (nextButton) nextButton.disabled = state.page >= totalPages;
+    if (sizeSelect && sizeSelect.value !== String(state.pageSize)) {
+      sizeSelect.value = String(state.pageSize);
     }
 
     const selectAll = document.getElementById('stock-select-all');
@@ -8840,10 +8739,10 @@ window.__headerTips={TIPS:TIPS};
       const stockValue = cost * stock;
 
       const imageHtml = photoUrl
-        ? `<img src="${window.escapeHTML(photoUrl)}" alt="${window.escapeHTML(p.name || 'สินค้า')}"
+        ? `<img src="${window.escapeHTML(photoUrl)}" alt="${window.escapeHTML(p.name || 'สินค้า')} ${window.escapeHTML(v.sizeName || '')}"
                loading="lazy" class="w-8 h-8 object-cover rounded-lg border mx-auto"
                onerror="this.style.display='none';this.nextElementSibling?.classList.remove('hidden')">
-           <span class="hidden text-2xl">📦</span>`
+           <span class="hidden text-2xl">${window.escapeHTML(v.image || p.image || '📦')}</span>`
         : `<span class="text-2xl">${window.escapeHTML(v.image || p.image || '📦')}</span>`;
 
       const stockHtml = isOut
@@ -8908,106 +8807,217 @@ window.__headerTips={TIPS:TIPS};
 
   // ใช้ตัวแปร pagination/sort ชุดเดียวกับตาราง ไม่ให้ปุ่มเปลี่ยนหน้าไปแก้ state คนละชุด
   window.changeStockPage = function(delta) {
-    stockPage = Math.max(1, (Number(stockPage) || 1) + (parseInt(delta, 10) || 0));
+    const state = window.__stockTableState; if (!state) return;
+    state.page = Math.max(1, (Number(state.page) || 1) + (parseInt(delta, 10) || 0));
     window.renderStockTable();
   };
   window.changeStockPageSize = function(value) {
+    const state = window.__stockTableState; if (!state) return;
     const parsed = parseInt(value, 10);
-    stockPageSize = parsed === 99999 ? 99999 : Math.max(10, Math.min(500, parsed || 50));
-    stockPage = 1;
+    const allowed = [25, 50, 100, 200, 500, 99999];
+    state.pageSize = allowed.includes(parsed) ? parsed : 50;
+    state.page = 1;
     window.renderStockTable();
   };
   window.setStockSort = function(field) {
+    const state = window.__stockTableState; if (!state) return;
     const allowed = ['name', 'code', 'barcode', 'cost', 'price', 'margin', 'stock', 'stockvalue', 'cat'];
     if (!allowed.includes(field)) return;
-    if (stockSortBy === field) stockSortDir = stockSortDir === 'asc' ? 'desc' : 'asc';
-    else { stockSortBy = field; stockSortDir = 'asc'; }
-    stockPage = 1;
+    if (state.sortBy === field) state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
+    else { state.sortBy = field; state.sortDir = 'asc'; }
+    state.page = 1;
     window.renderStockTable();
+  };
+
+  // Explicit variant accessor: all SKU/photo/price/stock fields come from the
+  // selected child variant. Parent image is only a visual fallback when no variant
+  // image exists; it never changes the variant's identity or relational ownership.
+  window.getVariantDetails = function(productId, variantId) {
+    const product = window.db?.products?.[productId];
+    if (!product || !Array.isArray(product.variants)) return null;
+    const variant = product.variants.find(item => String(item.id) === String(variantId));
+    if (!variant) return null;
+    const variantImage = String(variant.imageUrl || (typeof variant.image === 'string' ? variant.image : '') || '');
+    const parentImage = String(product.imageUrl || (typeof product.image === 'string' ? product.image : '') || '');
+    const isImageUrl = value => /^(https?:\/\/|data:image\/|blob:)/i.test(value);
+    return {
+      product, variant,
+      sku: String(variant.sku || ''),
+      barcode: String(variant.barcode || ''),
+      sizeName: String(variant.sizeName || 'ปกติ'),
+      imageUrl: isImageUrl(variantImage) ? variantImage : (isImageUrl(parentImage) ? parentImage : ''),
+      cost: Number(variant.cost ?? variant.costPrice ?? 0) || 0,
+      price: Number(variant.price ?? variant.salePrice ?? 0) || 0,
+      stock: Number(variant.stock ?? variant.stock_quantity ?? 0) || 0
+    };
   };
 
   // ------------------------------------------------------------
   // 4. ฟังก์ชันจัดการกลุ่มสินค้า: แยกขนาดออกเป็นสินค้าเดี่ยว (Unlink / Split)
   // ------------------------------------------------------------
   window.splitVariantToProduct = function(productId, variantId) {
-    const p = window.db?.products[productId];
-    if (!p || (p.variants || []).length <= 1) return;
+    const p = window.db?.products?.[productId];
+    if (!p || !Array.isArray(p.variants) || p.variants.length <= 1) return false;
+    const vIdx = p.variants.findIndex(x => String(x.id) === String(variantId));
+    if (vIdx < 0) return false;
+    const details = window.getVariantDetails?.(productId, variantId);
+    const v = details?.variant || p.variants[vIdx];
+    const sizeName = String(details?.sizeName || v.sizeName || 'ปกติ');
+    if (!confirm(`แยกขนาด "${sizeName}" ออกจากกลุ่ม "${p.name}" เพื่อสร้างเป็นสินค้าเดี่ยว?\n\nสต็อก ต้นทุน ราคาขาย บาร์โค้ด SKU รูปภาพ และหน่วยแบ่งขายของขนาดนี้จะย้ายไปพร้อมกัน`)) return false;
 
-    const vIdx = p.variants.findIndex(x => x.id === variantId);
-    if (vIdx === -1) return;
-    const v = p.variants[vIdx];
+    const newProductId = 'prod-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+    const standaloneSku = String(v.sku || (p.code ? `${p.code}-${String(vIdx + 1).padStart(2, '0')}` : `${p.id}-${String(vIdx + 1).padStart(2, '0')}`));
+    const movedVariant = Object.assign({}, v, {
+      // Keep the variant ID so existing inventory references remain attached to the same variant.
+      sku: standaloneSku,
+      sizeName: 'ปกติ'
+    });
 
-    if (!confirm(`แยกขนาด "${v.sizeName}" ออกจากกลุ่ม "${p.name}" เพื่อสร้างเป็นสินค้าเดี่ยวแยกต่างหาก?`)) return;
-
-    const newProductId = 'prod-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
-    const baseCode = p.code || 'SKU';
-    const newSku = v.sku || `${baseCode}-${String(vIdx + 1).padStart(2, '0')}`;
-
-    // สร้างสินค้าใหม่
     window.db.products[newProductId] = {
       id: newProductId,
-      name: `${p.name} (${v.sizeName})`,
-      code: newSku,
-      cat: [...(p.cat || [])],
+      name: `${p.name} (${sizeName})`,
+      code: standaloneSku,
+      cat: Array.isArray(p.cat) ? p.cat.slice() : [],
       image: v.image || p.image || '📦',
       imageUrl: v.imageUrl || p.imageUrl || null,
-      minStock: v.minStock || 5,
-      variants: [{
-        ...v,
-        id: 'var-' + Date.now(),
-        sku: newSku,
-        sizeName: 'ปกติ'
-      }]
+      minStock: v.minStock ?? p.minStock ?? 5,
+      variants: [movedVariant]
     };
-
-    // ลบออกจากกลุ่มเดิม
     p.variants.splice(vIdx, 1);
 
     window.persist?.();
-    window.renderStockTable();
+    window.renderStockTable?.();
     window.renderSaleHome?.();
-    window.showToast?.(`แยก "${v.sizeName}" เป็นสินค้าเดี่ยวสำเร็จ รหัส: ${newSku}`);
+    window.syncProductsToSupabase?.(true)?.then?.(ok => {
+      if (ok) window.SyncEngine?.flush();
+    }).catch?.(err => console.warn('[SmartPOS] split variant sync deferred:', err));
+    window.showToast?.(`แยก "${sizeName}" เป็นสินค้าเดี่ยวแล้ว • SKU ${standaloneSku}`);
+    return true;
   };
 
   // ------------------------------------------------------------
-  // 5. ฟังก์ชันรันรหัส SKU ให้เรียงลำดับต่อกันทั้งกลุ่มอัตโนมัติ
+  // 5. ฟังก์ชันรันรหัส SKU ให้เรียงลำดับต่อกันภายใน parent product
   // ------------------------------------------------------------
   window.autoSequenceGroupSKUs = function() {
-    let patchedCount = 0;
-    Object.values(window.db?.products || {}).forEach(p => {
-      if ((p.variants || []).length > 1) {
-        const baseSku = p.code || 'SKU' + Math.floor(Math.random() * 9000 + 1000);
-        p.code = baseSku;
-        p.variants.forEach((v, idx) => {
-          v.sku = `${baseSku}-${String(idx + 1).padStart(2, '0')}`;
-          patchedCount++;
-        });
+    const products = Object.values(window.db?.products || {});
+    const groups = products.filter(p => Array.isArray(p.variants) && p.variants.length > 1);
+    if (!groups.length) {
+      window.showToast?.('ไม่พบสินค้ากลุ่มที่มีหลายขนาด');
+      return 0;
+    }
+    if (!confirm(`กำหนด SKU ใหม่ให้สินค้ากลุ่ม ${groups.length} กลุ่ม โดยใช้รูปแบบ รหัสหลัก-01, -02, -03 ... ?\n\nระบบจะแก้เฉพาะ SKU ของแต่ละขนาด และคงบาร์โค้ด/สต็อก/ราคา/รูปภาพไว้`)) return 0;
+
+    // Reserve SKU belonging to single-variant products to avoid creating new collisions.
+    const used = new Set();
+    products.forEach(p => {
+      const vs = Array.isArray(p.variants) ? p.variants : [];
+      if (vs.length === 1 && vs[0].sku) used.add(String(vs[0].sku).trim().toUpperCase());
+    });
+    let changed = 0, groupCount = 0;
+    groups.forEach((p, groupIndex) => {
+      const variants = p.variants;
+      let base = String(p.code || '').trim();
+      if (!base) {
+        const firstSku = String(variants[0]?.sku || '').trim();
+        base = firstSku.replace(/-\d{1,3}$/, '') || String(p.id || `SKU${groupIndex + 1}`);
+        p.code = base;
       }
+      // A duplicate parent code is uncommon but possible; make the later group's base distinct.
+      let candidateBase = base;
+      let suffix = 2;
+      while (variants.some((v, i) => used.has(`${candidateBase}-${String(i + 1).padStart(2, '0')}`.toUpperCase()))) {
+        candidateBase = `${base}-G${String(suffix++).padStart(2, '0')}`;
+      }
+      if (candidateBase !== base) p.code = candidateBase;
+      variants.forEach((v, idx) => {
+        const nextSku = `${candidateBase}-${String(idx + 1).padStart(2, '0')}`;
+        if (String(v.sku || '').trim() !== nextSku) { v.sku = nextSku; changed++; }
+        used.add(nextSku.toUpperCase());
+      });
+      groupCount++;
     });
 
     window.persist?.();
-    window.renderStockTable();
-    window.showAlert?.("รันรหัส SKU สำเร็จ", `ได้ปรับปรุงรหัส SKU ให้เรียงลำดับต่อกันในกลุ่มสินค้าทั้งหมด ${patchedCount} รายการเรียบร้อยแล้ว`, false);
+    window.renderStockTable?.();
+    window.syncProductsToSupabase?.(true)?.then?.(ok => {
+      if (ok) window.SyncEngine?.flush();
+    }).catch?.(err => console.warn('[SmartPOS] SKU sequence sync deferred:', err));
+    window.showToast?.(`จัดเรียง SKU ${changed} รหัส ใน ${groupCount} กลุ่มแล้ว`);
+    return changed;
   };
 
   // ------------------------------------------------------------
   // 6. ฟังก์ชันแก้ปัญหาแถบแดง: เคลียร์คิวซิงก์ที่ล้มเหลว (1,461 รายการ)
   // ------------------------------------------------------------
   window.clearAllFailedSyncQueue = function() {
-    const totalFailed = (window.db?.syncQueue || []).filter(x => x.status === 'failed').length;
-    if (!totalFailed) {
-      window.showAlert?.("ไม่พบคิวค้าง", "ไม่มีรายการที่ซิงก์ล้มเหลวในระบบแล้วครับ", false);
-      return;
+    const queue = Array.isArray(window.db?.syncQueue) ? window.db.syncQueue : [];
+    const failed = queue.filter(op => op && op.status === 'failed');
+    if (!failed.length) {
+      window.showToast?.('ไม่พบรายการที่ซิงก์ไม่ผ่าน');
+      window.refreshSyncBadge?.();
+      window.smartPOSOfflineStatus?.refresh?.();
+      return 0;
     }
+    if (!confirm(`ล้างคิวที่ซิงก์ไม่ผ่าน ${failed.length.toLocaleString('th-TH')} รายการ?\n\nข้อมูลสินค้าและเอกสารในเครื่องจะไม่ถูกลบ แต่รายการเหล่านี้จะไม่ถูกส่งขึ้น Supabase อัตโนมัติอีก`)) return 0;
 
-    if (!confirm(`คุณต้องการล้างรายการคิวที่ส่งไม่ผ่านจำนวน ${totalFailed} รายการออก เพื่อให้แถบแจ้งเตือนสีแดงหายไปหรือไม่?\n\n(การล้างคิวนี้จะไม่กระทบกับสินค้าหรือบิลที่ขายไปแล้วในเครื่อง)`)) return;
-
-    window.db.syncQueue = (window.db.syncQueue || []).filter(x => x.status !== 'failed');
+    const failedIds = new Set(failed.map(op => op.id));
+    window.db.syncDiscarded = Array.isArray(window.db.syncDiscarded) ? window.db.syncDiscarded : [];
+    failed.forEach(op => {
+      window.db.syncDiscarded.push(Object.assign({}, op, {
+        discardedAt: Date.now(),
+        discardReason: 'ผู้ใช้ล้างคิวซิงก์ที่ไม่ผ่านจากหน้าจัดการสินค้า'
+      }));
+      // Preserve local bills/receipts. Mark failed sale RPCs as intentionally skipped so
+      // the offline banner does not continue counting them as pending after queue cleanup.
+      if (op.type === 'sale') {
+        const billId = op.payload?.billId;
+        const bill = (window.db.bills || []).find(b => String(b.id) === String(billId));
+        if (bill) {
+          bill._syncSkipped = true;
+          bill._syncSkipNote = op.lastError || 'ผู้ใช้ล้างคิวซิงก์ที่ไม่ผ่าน';
+          delete bill._rpcPending;
+        }
+      }
+    });
+    window.db.syncQueue = queue.filter(op => !op || !failedIds.has(op.id));
+    if (window.db.syncDiscarded.length > 5000) window.db.syncDiscarded.splice(0, window.db.syncDiscarded.length - 5000);
     window.persist?.();
     window.refreshSyncBadge?.();
     window.smartPOSOfflineStatus?.refresh?.();
-    window.showToast?.(`ล้างรายการคิวที่ค้าง ${totalFailed} รายการเรียบร้อยแล้ว แถบสีแดงจะหายไปทันที`);
+    window.showToast?.(`ล้างคิวที่ซิงก์ไม่ผ่าน ${failed.length.toLocaleString('th-TH')} รายการแล้ว (ข้อมูลในเครื่องยังอยู่)`);
+    return failed.length;
   };
+
+  window.refreshFailedSyncClearButton = function() {
+    const count = (window.db?.syncQueue || []).filter(op => op && op.status === 'failed').length;
+    const countEl = document.getElementById('failed-sync-count');
+    const button = document.getElementById('btn-clear-failed-sync');
+    const bannerButton = document.getElementById('offline-clear-failed');
+    if (countEl) countEl.textContent = count.toLocaleString('th-TH');
+    if (button) {
+      button.disabled = count === 0;
+      button.classList.toggle('opacity-50', count === 0);
+      button.classList.toggle('cursor-not-allowed', count === 0);
+      button.title = count ? `ล้างรายการที่ซิงก์ไม่ผ่าน ${count} รายการ` : 'ไม่มีคิวที่ซิงก์ไม่ผ่าน';
+    }
+    if (bannerButton) {
+      bannerButton.hidden = count === 0;
+      bannerButton.textContent = `🧹 ล้างคิวที่ซิงก์ไม่ผ่าน ${count.toLocaleString('th-TH')}`;
+    }
+  };
+
+  function injectBannerClearButton() {
+    const banner = document.getElementById('offline-readiness-banner');
+    if (!banner || document.getElementById('offline-clear-failed')) return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.id = 'offline-clear-failed';
+    button.hidden = true;
+    button.textContent = '🧹 ล้างคิวที่ซิงก์ไม่ผ่าน';
+    button.addEventListener('click', () => window.clearAllFailedSyncQueue?.());
+    banner.appendChild(button);
+    window.refreshFailedSyncClearButton?.();
+  }
 
   // ------------------------------------------------------------
   // 7. เพิ่มปุ่มด่วนลงในแถบเครื่องมือของตารางสต็อก
@@ -9020,14 +9030,27 @@ window.__headerTips={TIPS:TIPS};
     btnWrap.id = 'btn-fix-tools';
     btnWrap.className = 'flex flex-wrap gap-2 pt-2 border-t mt-2';
     btnWrap.innerHTML = `
-      <button onclick="window.autoSequenceGroupSKUs()" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-3 py-1.5 rounded-xl text-xs font-bold btn-touch flex items-center gap-1">
+      <button type="button" onclick="window.autoSequenceGroupSKUs()" class="bg-indigo-600 hover:bg-indigo-700 text-white border border-indigo-700 px-3 py-2 rounded-xl text-xs font-extrabold btn-touch flex items-center gap-1">
         ⚡ รันรหัส SKU ในกลุ่มให้เรียงลำดับ
       </button>
-      <button onclick="window.clearAllFailedSyncQueue()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3 py-1.5 rounded-xl text-xs font-bold btn-touch flex items-center gap-1">
-        🧹 ล้างคิวที่ซิงก์ไม่ผ่าน (${(window.db?.syncQueue || []).filter(x => x.status === 'failed').length})
+      <button type="button" id="btn-clear-failed-sync" onclick="window.clearAllFailedSyncQueue()" class="bg-rose-600 hover:bg-rose-700 text-white border border-rose-700 px-3 py-2 rounded-xl text-xs font-extrabold btn-touch flex items-center gap-1">
+        🧹 ล้างคิวที่ซิงก์ไม่ผ่าน (<span id="failed-sync-count">0</span>)
       </button>
     `;
     toolbar.appendChild(btnWrap);
+    window.refreshFailedSyncClearButton?.();
+  }
+
+  // Keep the red clear-queue button count synchronized with the live queue.
+  const _oldRefreshSyncBadge = window.refreshSyncBadge;
+  if (typeof _oldRefreshSyncBadge === 'function' && !_oldRefreshSyncBadge.__withFailedQueueButton) {
+    const _wrappedRefreshSyncBadge = function() {
+      const result = _oldRefreshSyncBadge.apply(this, arguments);
+      window.refreshFailedSyncClearButton?.();
+      return result;
+    };
+    _wrappedRefreshSyncBadge.__withFailedQueueButton = true;
+    window.refreshSyncBadge = _wrappedRefreshSyncBadge;
   }
 
   // เรียกทำงานทันทีเมื่อโหลดหน้าเว็บเสร็จ
@@ -9036,6 +9059,8 @@ window.__headerTips={TIPS:TIPS};
       patchStockPageSizeOptions();
       injectAdvancedFilterUI();
       injectToolbarButtons();
+      injectBannerClearButton();
+      window.refreshFailedSyncClearButton?.();
       window.renderStockTable();
     }, 400);
   });
