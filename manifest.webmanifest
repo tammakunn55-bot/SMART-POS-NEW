@@ -1,12 +1,17 @@
 {
   "name": "SMART-POS",
   "short_name": "SMART-POS",
-  "description": "ระบบขายหน้าร้าน SMART-POS",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#4F46E5",
-  "lang": "th",
-  "icons": [{ "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "description": "SMART-POS v1.0.7 Local-first Point of Sale",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "นany maskable"
+    }
+  ]
 }
