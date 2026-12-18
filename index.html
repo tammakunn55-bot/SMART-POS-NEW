@@ -2,7 +2,7 @@
 <html lang="th">
   <head>
     <meta charset="UTF-8">
-    <title>SMART-POS v1.0.7</title>
+    <title>SMART-POS v1.0.8</title>
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#0f172a">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -651,7 +651,7 @@ img, video { max-width: 100%; height: auto; }
     <!-- STARTUP SPLASH -->
     <div id="sync-splash-screen" style="position:fixed;inset:0;z-index:99999;background:#4f46e5;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-family:'Sarabun',sans-serif;">
       <div style="width:48px;height:48px;border:4px solid rgba(255,255,255,0.3);border-top-color:#fff;border-radius:50%;animation:sync-spin 0.8s linear infinite;"></div>
-      <p style="margin-top:16px;font-weight:700;font-size:14px;">SMART-POS v1.0.7</p>
+      <p style="margin-top:16px;font-weight:700;font-size:14px;">SMART-POS v1.0.8</p>
       <p style="margin-top:4px;font-size:11px;opacity:0.8;">กำลังโหลดระบบจัดการสินค้า รูปภาพ และฐานข้อมูล...</p>
       <style>@keyframes sync-spin { to { transform: rotate(360deg); } }</style>
     </div>
@@ -2293,7 +2293,7 @@ window.formatMoney = formatMoney;
             window.showToast("สมัครบัญชีร้านสำเร็จ กำลังตั้งค่าสิทธิ์เจ้าของร้านอัตโนมัติ");
             await window.refreshAuthStatus();
             const ownerReady = await window.checkAndBootstrapOwner?.();
-            if (ownerReady) { const cloudReady = await window.pullCloudOnFirstDeviceOpen?.(); if (cloudReady) await window.forceSyncNow?.(); window.showAccountPinGate?.(); }
+            if (ownerReady) { await window.forceSyncNow?.(); window.showAccountPinGate?.(); }
           } else {
             window.showAlert("สมัครบัญชีร้านสำเร็จ", "กรุณายืนยันอีเมลจากกล่องจดหมายก่อน จากนั้นกลับมาเข้าสู่ระบบด้วยอีเมลและรหัสผ่านเดิม ระบบจะใช้ข้อมูลเจ้าของร้านที่บันทึกไว้กับบัญชีเพื่อดำเนินการต่อโดยไม่เปิดหน้าตั้งค่าแยก", false);
           }
@@ -2317,7 +2317,7 @@ window.formatMoney = formatMoney;
           window.showToast("เข้าสู่ระบบร้านค้าสำเร็จ");
           await window.refreshAuthStatus();
           const ownerReady = await window.checkAndBootstrapOwner?.();
-          if (ownerReady) { const cloudReady = await window.pullCloudOnFirstDeviceOpen?.(); if (cloudReady) await window.forceSyncNow?.(); window.showAccountPinGate?.(); }
+          if (ownerReady) { await window.forceSyncNow?.(); window.showAccountPinGate?.(); }
         } catch (err) {
           window.smartPOSActivityLog?.add('ERROR', 'เข้าสู่ระบบร้านค้าไม่สำเร็จ', err?.message || String(err));
           window.showAlert("เข้าสู่ระบบไม่สำเร็จ", err.message || "อีเมลหรือรหัสผ่านไม่ถูกต้อง", true);
@@ -5131,11 +5131,16 @@ window.formatMoney = formatMoney;
     const r=fn(c.from(table)); if(r && typeof r.then==='function'){ const {data,error}=await r; if(error) throw error; return data; }
     return r;
   }
-  // Initial cloud pull is a one-time, authenticated first-device bootstrap, not a pull on every
-  // page load. The additive merge preserves local IDs and pending work; its completion marker is
-  // written only after every required table has loaded successfully.
+  // BUG FIX: this used to run automatically on every page load (50ms after DOMContentLoaded)
+  // and would silently wipe out db.products with whatever Supabase returned — including an
+  // EMPTY catalog if this was the first-ever connection before anything had been pushed up yet.
+  // It also re-keyed every product/customer using Supabase's own row UUID instead of the
+  // original local id, which is what the cart, receipts, and bill history all still referred
+  // to — breaking those references on the very next reload. Pulling from the cloud is now an
+  // explicit action (Settings > ฐานข้อมูล Supabase > "ดึงข้อมูลจากคลาวด์"), and the merge below
+  // matches existing local products/customers by SKU/phone so their local id — and any
+  // in-progress local edits to stock — are preserved rather than overwritten.
   window.loadDatabaseState=async function(silent){
-    window.__lastCloudPullComplete=false;
     const c=sb(); if(!c) return false;
     // Run each table fetch independently (allSettled, not all) so a problem with one table
     // — e.g. a bad embedded-relationship query — doesn't block every other table from loading,
@@ -5145,7 +5150,7 @@ window.formatMoney = formatMoney;
       categories:q('categories',x=>x.select('*').order('display_order'),['id']),
       products:q('products',x=>x.select('*').eq('is_active',true).order('name'),['id']),
       product_categories:q('product_categories',x=>x.select('*'),['product_id','category_id']),
-      product_variants:q('product_variants',x=>x.select('*').eq('is_active',true),['id']),
+      product_variants:q('product_variants_view',x=>x.select('*').eq('is_active',true),['id']),
       product_fractions:q('product_fractions',x=>x.select('*'),['id']),
       customers:q('customers',x=>x.select('*').eq('is_active',true).order('name'),['id']),
       bills:q('bills',x=>x.select('*, bill_items(*)').order('created_at',{ascending:false}).limit(1000))
@@ -5205,15 +5210,52 @@ window.formatMoney = formatMoney;
       const localIdBySku={};
       Object.values(db.products).forEach(p=>{ if(p.code) localIdBySku[p.code]=p.id; });
 
-      let addedProd=0, matchedProd=0, addedVar=0, stockUpd=0, debtUpd=0;
+      // Resolve the cloud image field into a browser-ready public URL.
+      // SQL stores products.image_url; older local app builds sometimes kept only
+      // `image` or a Storage object path. Keep both local fields in sync because
+      // older renderers still read `image`, while current product cards read imageUrl.
+      const cloudImageUrl = value => {
+        const raw=String(value??'').trim();
+        if(!raw || /^(data:|blob:)/i.test(raw)) return null;
+        const fromStoragePath = path => {
+          const clean=String(path||'').replace(/^\/+/, '').split(/[?#]/)[0];
+          if(!clean) return null;
+          try {
+            const decoded=decodeURIComponent(clean);
+            const result=c.storage.from('product-images').getPublicUrl(decoded);
+            return result?.data?.publicUrl || null;
+          } catch(_) { return null; }
+        };
+        if(/^storage:\/\/product-images\//i.test(raw)) return fromStoragePath(raw.replace(/^storage:\/\/product-images\//i,''));
+        if(/^https?:\/\//i.test(raw)) {
+          try {
+            const u=new URL(raw);
+            const match=u.pathname.match(/\/storage\/v1\/object\/(?:public|sign)\/product-images\/(.+)$/i);
+            if(match) return fromStoragePath(match[1]);
+            return raw;
+          } catch(_) { return raw; }
+        }
+        return fromStoragePath(raw.replace(/^product-images\//i,''));
+      };
+
+      let addedProd=0, matchedProd=0, addedVar=0, stockUpd=0, debtUpd=0, linkedImages=0;
       (prods||[]).forEach(p=>{
         const sku=p.sku||'';
+        const remoteImage=cloudImageUrl(p.image_url);
         const existingId=sku?localIdBySku[sku]:null;
         if(existingId && db.products[existingId]){
           const existing=db.products[existingId];
           existing.name=p.name;
           existing.cat=catsByProduct[p.id]||existing.cat;
-          existing.image=p.image_url||existing.image;
+          // IMPORTANT: UI reads imageUrl first. Previously only `image` was updated,
+          // leaving a stale local imageUrl in place and making cloud images appear unmatched.
+          if(remoteImage) {
+            existing.imageUrl=remoteImage;
+            existing.image=remoteImage; // backward-compatible alias for legacy renderers
+            linkedImages++;
+          } else if(!existing.imageUrl && /^https?:\/\//i.test(String(existing.image||''))) {
+            existing.imageUrl=existing.image; // recover an older URL-only local record
+          }
           if(p.min_stock_alert!=null)existing.minStock=+p.min_stock_alert;
           matchedProd++;
           if(!_hasPending){   // ให้สต็อกตรงกับเซิร์ฟเวอร์ + เพิ่มตัวเลือก (variant) ที่เครื่องอื่นเพิ่มไว้
@@ -5239,7 +5281,8 @@ window.formatMoney = formatMoney;
             }))
           }));
           db.products[p.id]={
-            id:p.id,name:p.name,code:sku,cat:catsByProduct[p.id]||[],image:p.image_url||'📦',
+            id:p.id,name:p.name,code:sku,cat:catsByProduct[p.id]||[],
+            image:remoteImage||'📦',imageUrl:remoteImage,
             minStock:+(p.min_stock_alert||0),
             variants:remoteVariants.length?remoteVariants:[{id:null,sizeName:'ปกติ',barcode:'',cost:0,price:0,stock:0,fractions:[]}]
           };
@@ -5288,8 +5331,7 @@ window.formatMoney = formatMoney;
       persist();
       window.renderSaleHome?.(); window.renderStockTable?.(); window.renderSalesAR?.();
       window.populateCustomerSelect?.(); window.populatePOPickers?.();
-      const summary=`หมวดหมู่ใหม่ ${newCats} • สินค้าใหม่ ${addedProd} (จับคู่ของเดิม ${matchedProd}) • ลูกค้าใหม่ ${addedCust} • บิลที่ดึงเพิ่ม ${addedBills} • ปรับสต็อก ${stockUpd} • ปรับยอดหนี้ ${debtUpd}${_hasPending?' (ข้ามการปรับสต็อก/หนี้ เพราะยังมีรายการค้างส่ง)':''}`;
-      window.__lastCloudPullComplete=failures.length===0;
+      const summary=`หมวดหมู่ใหม่ ${newCats} • สินค้าใหม่ ${addedProd} (จับคู่ของเดิม ${matchedProd}) • ผูกรูปจากคลาวด์ ${linkedImages} • ลูกค้าใหม่ ${addedCust} • บิลที่ดึงเพิ่ม ${addedBills} • ปรับสต็อก ${stockUpd} • ปรับยอดหนี้ ${debtUpd}${_hasPending?' (ข้ามการปรับสต็อก/หนี้ เพราะยังมีรายการค้างส่ง)':''}`;
       if(failures.length){
         console.warn('loadDatabaseState: partial failure on', failures);
         window.showAlert?.('ดึงข้อมูลสำเร็จบางส่วน',`${summary}\n\n⚠️ ตารางต่อไปนี้ดึงไม่สำเร็จ: ${failures.join(' | ')}`,true);
@@ -5300,40 +5342,7 @@ window.formatMoney = formatMoney;
     }catch(e){ console.error('loadDatabaseState',e); window.showAlert?.('ดึงข้อมูลไม่สำเร็จ','เกิดข้อผิดพลาดระหว่างประมวลผลข้อมูลที่ดึงมา: '+(e.message||e),true); return false; }
   };
 
-  // First-open bootstrap: after Supabase Auth + app_users verification, pull the shop
-  // catalogue once for this account on this device. A partial/failed pull is NOT marked done,
-  // so the next open can retry. This runs before any initial push to avoid uploading an empty
-  // local catalogue over an existing cloud shop.
-  window.pullCloudOnFirstDeviceOpen=async function(){
-    if(window.__spInitialCloudPullBusy) return false;
-    const c=sb(); if(!c || !navigator.onLine) return false;
-    window.__spInitialCloudPullBusy=true;
-    try{
-      if(window.__offlineRestorePromise) await window.__offlineRestorePromise;
-      const {data:{session},error:sessionError}=await c.auth.getSession();
-      if(sessionError) throw sessionError;
-      if(!session?.user?.id) return false;
-      const marker='smartpos_cloud_initial_pull_v1:'+session.user.id;
-      if(localStorage.getItem(marker)==='complete') return true;
-      const ownerReady=await window.checkAndBootstrapOwner?.();
-      if(!ownerReady) return false;
-      window.showToast?.('กำลังดึงข้อมูลร้านจากฐานข้อมูลครั้งแรก…');
-      const loaded=await window.loadDatabaseState(true);
-      if(!loaded || window.__lastCloudPullComplete!==true) return false;
-      await window.persistDurably?.();
-      localStorage.setItem(marker,'complete');
-      window.smartPOSActivityLog?.add('INFO','ดึงข้อมูลร้านจากคลาวด์ครั้งแรกสำเร็จ','บันทึกสถานะเริ่มต้นสำหรับบัญชี '+session.user.id);
-      window.showToast?.('ดึงข้อมูลร้านจากคลาวด์เรียบร้อยแล้ว');
-      return true;
-    }catch(e){
-      console.error('Initial cloud pull failed',e);
-      window.smartPOSActivityLog?.add('ERROR','ดึงข้อมูลร้านครั้งแรกไม่สำเร็จ',e?.message||String(e));
-      window.showAlert?.('ดึงข้อมูลร้านครั้งแรกไม่สำเร็จ',e?.message||String(e)+'\nระบบจะลองใหม่เมื่อเปิดโปรแกรมครั้งถัดไป',true);
-      return false;
-    }finally{window.__spInitialCloudPullBusy=false;}
-  };
-
-  // Explicit, confirmed pull remains available in Settings for manual refresh.
+  // Explicit, confirmed pull — replaces the old silent auto-pull on every page load.
   window.confirmPullFromCloud=function(){
     if(!confirm('ดึงข้อมูลล่าสุดจากฐานข้อมูลคลาวด์มาเพิ่มในเครื่องนี้?\n\n(เพิ่มรายการที่ยังไม่มีในเครื่องนี้ และปรับจำนวนสต็อก/ยอดหนี้ให้ตรงกับเซิร์ฟเวอร์ เมื่อไม่มีรายการค้างส่ง)'))return;
     window.loadDatabaseState(false);
@@ -5354,20 +5363,8 @@ window.formatMoney = formatMoney;
   // items itself). Removed rather than updated, since dead code referencing functions that no
   // longer exist is worse than no code at all.
 
-  // Resume first-device bootstrap when a valid Supabase session already exists on app startup.
-  // Wait for local IndexedDB restoration before merging cloud rows into the local database.
-  window.addEventListener('DOMContentLoaded',()=>setTimeout(async()=>{
-    try{
-      if(window.__offlineRestorePromise) await window.__offlineRestorePromise;
-      const c=sb(); if(!c || !navigator.onLine) return;
-      const {data:{session},error}=await c.auth.getSession();
-      if(error) throw error;
-      if(!session?.user) return;
-      await window.pullCloudOnFirstDeviceOpen?.();
-    }catch(e){console.warn('First-open cloud bootstrap deferred:',e?.message||e);}
-  },350));
-
-  // First-device bootstrap is invoked after Auth/app_users verification; manual refresh remains in Settings.
+  // Cloud pull is now explicit only (see window.confirmPullFromCloud, wired to the Settings
+  // button) — no longer runs automatically on page load. See the note above loadDatabaseState.
 })();
 </script>
 
