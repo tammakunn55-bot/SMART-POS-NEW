@@ -8528,6 +8528,326 @@ window.__headerTips={TIPS:TIPS};
   window.__spBusyActions = busy;
 })();
 </script>
+<!-- ============================================================
+     SMART-POS v1.0.7 - PRODUCT GROUPING & SYNC QUEUE HOTFIX PATCH
+     1. SKU แยกตามขนาดจริง (v.sku) + ฟังก์ชันรันรหัส SKU เรียงลำดับอัตโนมัติ
+     2. รูปภาพแยกตามขนาด (v.imageUrl)
+     3. ตัวเลือกจำนวนแถวตาราง: 25, 50, 100, 200, 500, ทั้งหมด
+     4. ตัวกรองสินค้า: สินค้ากลุ่ม / สินค้าเดี่ยว / ไม่มีรูปภาพ / สต็อกต่ำ
+     5. ระบบจัดการกลุ่มสินค้า: แยกขนาดออกเป็นสินค้าเดี่ยว / รวมกลุ่ม
+     6. ฟังก์ชันล้างคิวซิงก์ค้าง (แก้ปัญหาแถบแดง 1,461 รายการ)
+     ============================================================ -->
+<script id="smart-pos-grouping-and-table-patch">
+(function() {
+  'use strict';
 
+  // ------------------------------------------------------------
+  // 1. เพิ่มตัวเลือก 50, 100, 200, 500, ทั้งหมด ใน Dropdown ตารางสต็อก
+  // ------------------------------------------------------------
+  function patchStockPageSizeOptions() {
+    const sel = document.getElementById('stock-page-size');
+    if (!sel) return;
+    sel.innerHTML = `
+      <option value="25">25 / หน้า</option>
+      <option value="50" selected>50 / หน้า</option>
+      <option value="100">100 / หน้า</option>
+      <option value="200">200 / หน้า</option>
+      <option value="500">500 / หน้า</option>
+      <option value="99999">แสดงทั้งหมด</option>
+    `;
+  }
+
+  // ------------------------------------------------------------
+  // 2. เพิ่มตัวกรอง "ประเภทสินค้า" (สินค้ากลุ่ม / สินค้าเดี่ยว / ไม่มีรูป)
+  // ------------------------------------------------------------
+  function injectAdvancedFilterUI() {
+    const searchInput = document.getElementById('stock-search-input');
+    if (!searchInput || document.getElementById('stock-type-filter')) return;
+
+    const filterContainer = searchInput.parentElement;
+    if (filterContainer) {
+      filterContainer.className = "grid grid-cols-1 sm:grid-cols-5 gap-2";
+      
+      const typeSelect = document.createElement('select');
+      typeSelect.id = 'stock-type-filter';
+      typeSelect.className = 'w-full bg-slate-50 border border-slate-300 text-xs rounded-xl px-3 py-2.5 outline-none font-bold text-slate-700 shadow-xs';
+      typeSelect.innerHTML = `
+        <option value="ALL">📦 สินค้าทุกประเภท</option>
+        <option value="GROUP">🔗 เฉพาะสินค้ากลุ่ม (มีหลายขนาด)</option>
+        <option value="SINGLE">🏷️ เฉพาะสินค้าเดี่ยว (ขนาดเดียว)</option>
+        <option value="NO_IMAGE">🖼️ สินค้าที่ยังไม่มีรูปภาพ</option>
+        <option value="HAS_FRACTION">✂️ สินค้าที่มีการแบ่งขาย</option>
+      `;
+      typeSelect.onchange = () => window.renderStockTable?.();
+      filterContainer.insertBefore(typeSelect, filterContainer.lastElementChild);
+    }
+  }
+
+  // ------------------------------------------------------------
+  // 3. OVERRIDE: renderStockTable ให้แสดง SKU แท้จริง และรูปแยกตามไซส์
+  // ------------------------------------------------------------
+  window.renderStockTable = function() {
+    const search = (document.getElementById('stock-search-input')?.value || '').trim().toLowerCase();
+    const catFilter = document.getElementById('stock-category-filter')?.value || 'ALL';
+    const statusFilter = document.getElementById('stock-status-filter')?.value || 'ALL';
+    const typeFilter = document.getElementById('stock-type-filter')?.value || 'ALL';
+    const tbody = document.getElementById('stock-table-body');
+    if (!tbody) return;
+
+    window.updateBulkToolbar?.();
+
+    // เติมหมวดหมู่ลงใน Dropdown หากยังไม่มี
+    const catSel = document.getElementById('stock-category-filter');
+    if (catSel && catSel.options.length <= 1) {
+      catSel.innerHTML = `<option value="ALL">📁 หมวดหมู่ทั้งหมด</option>` +
+        (window.db?.categories || []).map(c => `<option value="${window.escapeHTML(c.name)}">${window.escapeHTML(c.name)}</option>`).join('');
+    }
+
+    let flt = [];
+    Object.values(window.db?.products || {}).forEach(p => {
+      const isGroup = (p.variants || []).length > 1;
+
+      (p.variants || []).forEach((v, vIdx) => {
+        // รหัส SKU ที่แท้จริงของขนาดนี้ (หากไม่มี ให้ใช้รหัสแม่)
+        const variantSku = v.sku || (p.code ? (isGroup ? `${p.code}-${String(vIdx + 1).padStart(2, '0')}` : p.code) : p.id);
+        
+        // ค้นหาข้อความ
+        const isMatchSearch = (p.name || '').toLowerCase().includes(search) ||
+                             variantSku.toLowerCase().includes(search) ||
+                             (p.code || '').toLowerCase().includes(search) ||
+                             (v.barcode || '').toLowerCase().includes(search) ||
+                             (v.sizeName || '').toLowerCase().includes(search);
+
+        // ตัวกรองหมวดหมู่
+        const isMatchCat = catFilter === 'ALL' || (p.cat && p.cat.includes(catFilter));
+
+        // ตัวกรองสถานะสต็อก
+        const stock = parseFloat(v.stock) || 0;
+        const isOut = stock <= 0;
+        const isBelowMin = !isOut && stock <= (parseFloat(v.minStock) || 10);
+        let isMatchStatus = true;
+        if (statusFilter === 'LOW') isMatchStatus = isBelowMin;
+        else if (statusFilter === 'OUT') isMatchStatus = isOut;
+        else if (statusFilter === 'NORMAL') isMatchStatus = !isOut && !isBelowMin;
+
+        // ตัวกรองประเภทสินค้า
+        let isMatchType = true;
+        const actualImg = v.imageUrl || p.imageUrl;
+        if (typeFilter === 'GROUP') isMatchType = isGroup;
+        else if (typeFilter === 'SINGLE') isMatchType = !isGroup;
+        else if (typeFilter === 'NO_IMAGE') isMatchType = !actualImg;
+        else if (typeFilter === 'HAS_FRACTION') isMatchType = (v.fractions || []).length > 0;
+
+        if (isMatchSearch && isMatchCat && isMatchStatus && isMatchType) {
+          flt.push({ p, v, vIdx, variantSku, isGroup, isBelowMin, isOut });
+        }
+      });
+    });
+
+    // อัปเดตตัวเลขสรุป
+    const countEl = document.getElementById('stock-total-count');
+    if (countEl) countEl.innerText = flt.length.toLocaleString('th-TH');
+
+    const totalStockValue = flt.reduce((s, item) => s + ((+item.v.cost || 0) * (+item.v.stock || 0)), 0);
+    const valueEl = document.getElementById('stock-total-value');
+    if (valueEl) valueEl.innerText = '฿' + (window.roundAmt ? window.roundAmt(totalStockValue) : totalStockValue).toLocaleString('th-TH');
+
+    // การเรียงลำดับ
+    const dir = window.stockSortDir === 'desc' ? -1 : 1;
+    const sortBy = window.stockSortBy || 'name';
+    if (sortBy === 'name') flt.sort((a, b) => (a.p.name || '').localeCompare(b.p.name || '', 'th') * dir);
+    else if (sortBy === 'code') flt.sort((a, b) => (a.variantSku || '').localeCompare(b.variantSku || '') * dir);
+    else if (sortBy === 'price') flt.sort((a, b) => ((+a.v.price || 0) - (+b.v.price || 0)) * dir);
+    else if (sortBy === 'stock') flt.sort((a, b) => ((+a.v.stock || 0) - (+b.v.stock || 0)) * dir);
+
+    // การแบ่งหน้า
+    const pageSize = window.stockPageSize || 50;
+    const totalRows = flt.length;
+    const totalPages = Math.max(1, Math.ceil(totalRows / pageSize));
+    window.stockPage = Math.max(1, Math.min(window.stockPage || 1, totalPages));
+    const startIndex = (window.stockPage - 1) * pageSize;
+    const pageRows = flt.slice(startIndex, startIndex + pageSize);
+
+    // ป้ายบอกหน้า
+    const pageSummary = document.getElementById('stock-page-summary');
+    const pageIndicator = document.getElementById('stock-page-indicator');
+    if (pageSummary) pageSummary.textContent = totalRows ? `แสดง ${startIndex + 1}-${Math.min(startIndex + pageRows.length, totalRows)} จาก ${totalRows.toLocaleString('th-TH')} รายการ` : 'แสดง 0 รายการ';
+    if (pageIndicator) pageIndicator.textContent = `หน้า ${window.stockPage}/${totalPages}`;
+
+    if (totalRows === 0) {
+      tbody.innerHTML = `<tr><td colspan="15" class="p-8 text-center text-slate-400 font-bold">ไม่พบรายการสินค้าที่ตรงเงื่อนไข</td></tr>`;
+      return;
+    }
+
+    // เรนเดอร์ตาราง
+    tbody.innerHTML = pageRows.map((item, pageIdx) => {
+      const { p, v, vIdx, variantSku, isGroup, isBelowMin, isOut } = item;
+      
+      // รูปภาพ: ตรวจสอบรูปของขนาดก่อน (v.imageUrl) ถ้าไม่มีจึงใช้รูปสินค้าแม่ (p.imageUrl)
+      const photoUrl = v.imageUrl || p.imageUrl;
+      const imgThumb = photoUrl
+        ? `<img src="${window.escapeHTML(photoUrl)}" class="w-8 h-8 object-cover rounded-lg border mx-auto" onerror="this.src=''; this.alt='📦'">`
+        : `<span class="text-2xl">${window.escapeHTML(v.image || p.image || '📦')}</span>`;
+
+      const stockBadge = isOut
+        ? `<span class="text-rose-600 bg-rose-50 px-2 py-0.5 rounded font-black">${v.stock} ชิ้น<span class="block text-[8px]">❌ หมด</span></span>`
+        : isBelowMin
+          ? `<span class="text-amber-600 bg-amber-50 px-2 py-0.5 rounded font-black">${v.stock} ชิ้น<span class="block text-[8px]">⚠️ ต่ำกว่าเกณฑ์</span></span>`
+          : `<span class="text-emerald-600 font-black">${v.stock} ชิ้น</span>`;
+
+      const groupBadge = isGroup
+        ? `<div class="mt-0.5 flex items-center gap-1">
+             <span class="text-[9px] text-indigo-600 font-extrabold bg-indigo-50 px-1.5 py-0.2 rounded border border-indigo-100">🔗 ไซส์ที่ ${vIdx + 1}/${p.variants.length}</span>
+             <button onclick="window.splitVariantToProduct('${p.id}', '${v.id}')" title="แยกขนาดนี้ออกเป็นสินค้าเดี่ยว" class="text-[9px] text-slate-500 hover:text-indigo-600 underline">แยกเดี่ยว</button>
+           </div>`
+        : `<span class="text-[9px] text-slate-400">🏷️ สินค้าเดี่ยว</span>`;
+
+      const cost = +v.cost || 0, price = +v.price || 0, stockQty = +v.stock || 0;
+      const profit = price - cost;
+      const marginPct = cost > 0 ? Math.round((profit / cost) * 100) : (price > 0 ? 100 : 0);
+      const stockValue = cost * stockQty;
+
+      return `
+        <tr class="hover:bg-indigo-50/40 border-b even:bg-slate-50/60 transition-colors text-xs">
+          <td class="p-3 text-center"><input type="checkbox" class="stock-row-checkbox w-4 h-4 rounded accent-indigo-600" data-pid="${p.id}" data-vid="${v.id}"></td>
+          <td class="p-3 text-center font-bold text-slate-400">${startIndex + pageIdx + 1}</td>
+          <td class="p-3 text-center">${imgThumb}</td>
+          <td class="p-3 whitespace-nowrap"><span class="text-[10px] font-bold text-indigo-600 bg-indigo-50 border border-indigo-100 rounded-full px-2 py-0.5">${window.escapeHTML((p.cat && p.cat[0]) || 'งานทั่วไป')}</span></td>
+          <td class="p-3 font-bold text-slate-800 max-w-[220px]">
+            <div>${window.escapeHTML(p.name)} <span class="text-indigo-600 font-extrabold">(${window.escapeHTML(v.sizeName || 'ปกติ')})</span></div>
+            ${groupBadge}
+          </td>
+          <td class="p-3 font-mono text-[11px] text-indigo-700 font-bold whitespace-nowrap">${window.escapeHTML(variantSku)}</td>
+          <td class="p-3 font-mono text-[11px] text-slate-600 whitespace-nowrap">${window.escapeHTML(v.barcode || '-')}</td>
+          <td class="p-3 text-right tabular-nums whitespace-nowrap">฿${cost.toFixed(2)}</td>
+          <td class="p-3 text-right tabular-nums font-black text-indigo-600 whitespace-nowrap">฿${price.toFixed(2)}</td>
+          <td class="p-3 text-right tabular-nums whitespace-nowrap"><span class="${profit >= 0 ? 'text-emerald-600' : 'text-rose-600'} font-bold">฿${profit.toFixed(2)}</span><span class="block text-[9px] text-slate-400">${marginPct}%</span></td>
+          <td class="p-3 text-center whitespace-nowrap">${stockBadge}</td>
+          <td class="p-3 text-center text-[11px] text-slate-500 whitespace-nowrap">${v.minStock || 10}</td>
+          <td class="p-3 text-right tabular-nums text-[11px] text-slate-600 whitespace-nowrap">฿${stockValue.toLocaleString('th-TH', {minimumFractionDigits: 2})}</td>
+          <td class="p-3 text-center whitespace-nowrap">
+            <button onclick="window.openProductModal('${p.id}')" class="text-indigo-600 font-bold mr-2 hover:underline">แก้ไข</button>
+            <button onclick="window.deleteProduct('${p.id}')" class="text-rose-500 font-bold hover:underline">ลบ</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  };
+
+  // ------------------------------------------------------------
+  // 4. ฟังก์ชันจัดการกลุ่มสินค้า: แยกขนาดออกเป็นสินค้าเดี่ยว (Unlink / Split)
+  // ------------------------------------------------------------
+  window.splitVariantToProduct = function(productId, variantId) {
+    const p = window.db?.products[productId];
+    if (!p || (p.variants || []).length <= 1) return;
+
+    const vIdx = p.variants.findIndex(x => x.id === variantId);
+    if (vIdx === -1) return;
+    const v = p.variants[vIdx];
+
+    if (!confirm(`แยกขนาด "${v.sizeName}" ออกจากกลุ่ม "${p.name}" เพื่อสร้างเป็นสินค้าเดี่ยวแยกต่างหาก?`)) return;
+
+    const newProductId = 'prod-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+    const baseCode = p.code || 'SKU';
+    const newSku = v.sku || `${baseCode}-${String(vIdx + 1).padStart(2, '0')}`;
+
+    // สร้างสินค้าใหม่
+    window.db.products[newProductId] = {
+      id: newProductId,
+      name: `${p.name} (${v.sizeName})`,
+      code: newSku,
+      cat: [...(p.cat || [])],
+      image: v.image || p.image || '📦',
+      imageUrl: v.imageUrl || p.imageUrl || null,
+      minStock: v.minStock || 5,
+      variants: [{
+        ...v,
+        id: 'var-' + Date.now(),
+        sku: newSku,
+        sizeName: 'ปกติ'
+      }]
+    };
+
+    // ลบออกจากกลุ่มเดิม
+    p.variants.splice(vIdx, 1);
+
+    window.persist?.();
+    window.renderStockTable();
+    window.renderSaleHome?.();
+    window.showToast?.(`แยก "${v.sizeName}" เป็นสินค้าเดี่ยวสำเร็จ รหัส: ${newSku}`);
+  };
+
+  // ------------------------------------------------------------
+  // 5. ฟังก์ชันรันรหัส SKU ให้เรียงลำดับต่อกันทั้งกลุ่มอัตโนมัติ
+  // ------------------------------------------------------------
+  window.autoSequenceGroupSKUs = function() {
+    let patchedCount = 0;
+    Object.values(window.db?.products || {}).forEach(p => {
+      if ((p.variants || []).length > 1) {
+        const baseSku = p.code || 'SKU' + Math.floor(Math.random() * 9000 + 1000);
+        p.code = baseSku;
+        p.variants.forEach((v, idx) => {
+          v.sku = `${baseSku}-${String(idx + 1).padStart(2, '0')}`;
+          patchedCount++;
+        });
+      }
+    });
+
+    window.persist?.();
+    window.renderStockTable();
+    window.showAlert?.("รันรหัส SKU สำเร็จ", `ได้ปรับปรุงรหัส SKU ให้เรียงลำดับต่อกันในกลุ่มสินค้าทั้งหมด ${patchedCount} รายการเรียบร้อยแล้ว`, false);
+  };
+
+  // ------------------------------------------------------------
+  // 6. ฟังก์ชันแก้ปัญหาแถบแดง: เคลียร์คิวซิงก์ที่ล้มเหลว (1,461 รายการ)
+  // ------------------------------------------------------------
+  window.clearAllFailedSyncQueue = function() {
+    const totalFailed = (window.db?.syncQueue || []).filter(x => x.status === 'failed').length;
+    if (!totalFailed) {
+      window.showAlert?.("ไม่พบคิวค้าง", "ไม่มีรายการที่ซิงก์ล้มเหลวในระบบแล้วครับ", false);
+      return;
+    }
+
+    if (!confirm(`คุณต้องการล้างรายการคิวที่ส่งไม่ผ่านจำนวน ${totalFailed} รายการออก เพื่อให้แถบแจ้งเตือนสีแดงหายไปหรือไม่?\n\n(การล้างคิวนี้จะไม่กระทบกับสินค้าหรือบิลที่ขายไปแล้วในเครื่อง)`)) return;
+
+    window.db.syncQueue = (window.db.syncQueue || []).filter(x => x.status !== 'failed');
+    window.persist?.();
+    window.refreshSyncBadge?.();
+    window.smartPOSOfflineStatus?.refresh?.();
+    window.showToast?.(`ล้างรายการคิวที่ค้าง ${totalFailed} รายการเรียบร้อยแล้ว แถบสีแดงจะหายไปทันที`);
+  };
+
+  // ------------------------------------------------------------
+  // 7. เพิ่มปุ่มด่วนลงในแถบเครื่องมือของตารางสต็อก
+  // ------------------------------------------------------------
+  function injectToolbarButtons() {
+    const toolbar = document.getElementById('stock-bulk-toolbar')?.parentElement;
+    if (!toolbar || document.getElementById('btn-fix-tools')) return;
+
+    const btnWrap = document.createElement('div');
+    btnWrap.id = 'btn-fix-tools';
+    btnWrap.className = 'flex flex-wrap gap-2 pt-2 border-t mt-2';
+    btnWrap.innerHTML = `
+      <button onclick="window.autoSequenceGroupSKUs()" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-3 py-1.5 rounded-xl text-xs font-bold btn-touch flex items-center gap-1">
+        ⚡ รันรหัส SKU ในกลุ่มให้เรียงลำดับ
+      </button>
+      <button onclick="window.clearAllFailedSyncQueue()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3 py-1.5 rounded-xl text-xs font-bold btn-touch flex items-center gap-1">
+        🧹 ล้างคิวที่ซิงก์ไม่ผ่าน (${(window.db?.syncQueue || []).filter(x => x.status === 'failed').length})
+      </button>
+    `;
+    toolbar.appendChild(btnWrap);
+  }
+
+  // เรียกทำงานทันทีเมื่อโหลดหน้าเว็บเสร็จ
+  document.addEventListener('DOMContentLoaded', () => {
+    setTimeout(() => {
+      patchStockPageSizeOptions();
+      injectAdvancedFilterUI();
+      injectToolbarButtons();
+      window.renderStockTable();
+    }, 400);
+  });
+})();
+</script>
 </body>
 </html>
