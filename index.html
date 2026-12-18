@@ -2073,19 +2073,43 @@ window.formatMoney = formatMoney;
         const url = (urlOverride || window.getConfiguredSupabaseUrl()).trim().replace(/\/$/, '');
         const key = (keyOverride || window.getConfiguredSupabaseAnonKey()).trim();
         const cfg = validateSupabaseConfig(url, key);
+
+        // If this is a legacy JWT anon key, compare its project ref claim with the URL.
+        // This is a consistency check only; the signature is still validated by Supabase.
+        try {
+          const parts = cfg.key.split('.');
+          if (parts.length === 3) {
+            const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+            const hostRef = new URL(cfg.url).hostname.split('.')[0];
+            if (payload.ref && payload.ref !== hostRef) {
+              throw new Error('Project URL ไม่ตรงกับ Project Ref ภายใน anon key');
+            }
+          }
+        } catch (e) {
+          if (e instanceof Error && e.message === 'Project URL ไม่ตรงกับ Project Ref ภายใน anon key') throw e;
+          // Non-JWT publishable keys are valid too; let Supabase validate them.
+        }
+
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 10000);
         try {
-          // REST root tests URL/key/network without requiring a signed-in user or table grants.
-          const response = await fetch(cfg.url + '/rest/v1/', {
-            method: 'GET', headers: { apikey: cfg.key, Authorization: 'Bearer ' + cfg.key },
+          // Use the public Auth settings endpoint rather than /rest/v1/ root.
+          // REST root may reject an otherwise valid key because it is not a table query.
+          const response = await fetch(cfg.url + '/auth/v1/settings', {
+            method: 'GET',
+            headers: { apikey: cfg.key, Authorization: 'Bearer ' + cfg.key },
             signal: controller.signal
           });
-          if (response.status === 401 || response.status === 403) {
-            throw new Error('เข้าถึง Supabase ได้ แต่ key ไม่ผ่านการตรวจสอบ (HTTP ' + response.status + ')');
+          if (response.status === 401) {
+            throw new Error('Supabase ปฏิเสธ API key (HTTP 401) — ตรวจสอบว่าใช้ anon/publishable key จากโปรเจกต์นี้');
           }
-          if (!response.ok) throw new Error('Supabase ตอบกลับ HTTP ' + response.status + ' — ตรวจสอบ Project URL, key และ Data API');
-          return { ok: true, status: response.status, message: 'เชื่อมต่อ Supabase REST API ได้แล้ว' };
+          if (response.status === 403) {
+            throw new Error('Supabase ปฏิเสธคำขอ (HTTP 403) — ตรวจสอบสถานะโปรเจกต์และการตั้งค่า Auth');
+          }
+          if (!response.ok) {
+            throw new Error('Auth API ตอบกลับ HTTP ' + response.status + ' — ตรวจสอบ URL, API key และสถานะโปรเจกต์');
+          }
+          return { ok: true, status: response.status, message: 'เชื่อมต่อ Supabase Auth API ได้แล้ว (ยังไม่ได้ตรวจสิทธิ์ตารางฐานข้อมูล)' };
         } catch (e) {
           if (e.name === 'AbortError') throw new Error('หมดเวลารอ Supabase เกิน 10 วินาที');
           if (e instanceof TypeError) throw new Error('เชื่อมต่อไม่ได้: ตรวจ URL, อินเทอร์เน็ต, CORS/เครือข่าย หรือสถานะโปรเจกต์ Supabase');
