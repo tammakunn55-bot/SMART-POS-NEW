@@ -1,15 +1,19 @@
 {
+  "id": "./",
   "name": "SMART-POS",
   "short_name": "SMART-POS",
-  "start_url": "./index.html",
+  "description": "ระบบขายสินค้า SMART-POS",
+  "lang": "th-TH",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#0f172a",
+  "orientation": "any",
+  "background_color": "#f8fafc",
   "theme_color": "#0f172a",
-  "description": "SMART-POS v1.0.7 Local-first Point of Sale",
   "icons": [
     {
       "src": "./icon.svg",
-      "sizes": "512x512",
+      "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
     }
