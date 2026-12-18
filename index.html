@@ -2,7 +2,7 @@
 <html lang="th">
   <head>
     <meta charset="UTF-8">
-    <title>SMART-POS v1.0.5</title>
+    <title>SMART-POS v1.0.7 Image Manager</title>
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#0f172a">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -538,6 +538,12 @@ img, video { max-width: 100%; height: auto; }
       .no-scrollbar::-webkit-scrollbar { display: none; }
       .btn-touch { touch-action: manipulation; }
       .btn-touch:active { transform: scale(0.96); transition: 0.1s; }
+      button.sp-pressed, .btn-touch.sp-pressed { filter: brightness(.92); transform: scale(.97); }
+      button.sp-action-busy { opacity: .72; cursor: progress !important; pointer-events: none; }
+      button.sp-action-busy::after { content: '  ⏳'; font-size: .9em; }
+      @media (prefers-reduced-motion: reduce) {
+        .btn-touch:active, button.sp-pressed, .btn-touch.sp-pressed { transform: none !important; transition: none !important; }
+      }
       .fade-in { animation: fadeIn 0.25s ease-out; }
       @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 
@@ -739,8 +745,9 @@ img, video { max-width: 100%; height: auto; }
         <button type="button" class="hb hb-lock" data-hb="lock" onclick="window.lockPOS()" aria-label="ล็อกหน้าจอ">🔒<span id="active-user-badge" class="hb-hide"></span></button>
         <button type="button" class="hb" data-hb="hold" id="held-bills-btn" onclick="window.openHeldBillsModal()" aria-label="พักบิล">📋<span id="held-bills-count" class="hb-n hidden">0</span></button>
         <button type="button" class="hb hb-primary" data-hb="cart" id="header-cart-btn" onclick="window.openCartModal()" aria-label="ตะกร้า">🛒<span id="header-cart-count" class="hb-n" style="display:none">0</span></button>
-        <span class="hb-wrap"><button type="button" class="hb" data-hb="sync" onclick="window.forceSyncNow()" aria-label="ซิงค์ข้อมูล">🔄</button><span id="sync-queue-badge" class="hidden cursor-pointer"></span></span>
+        <span class="hb-wrap"><button type="button" class="hb" data-hb="sync" onclick="window.forceSyncNow()" data-sp-once aria-label="ซิงค์ข้อมูล">🔄</button><span id="sync-queue-badge" class="hidden cursor-pointer"></span></span>
         <button type="button" class="hb" data-hb="scan" onclick="window.startCameraScan()" aria-label="สแกนบาร์โค้ดด้วยกล้อง">📸</button>
+        <button type="button" class="hb" id="sp-sound-toggle" onclick="window.togglePOSClickSound()" aria-label="เปิด/ปิดเสียงตอบรับการกด" title="เสียงตอบรับการกด">🔊</button>
       </div>
     </header>
 
@@ -892,6 +899,21 @@ img, video { max-width: 100%; height: auto; }
               <tbody id="stock-table-body" class="divide-y divide-slate-100 text-slate-800"></tbody>
             </table>
           </div>
+          <div id="stock-pagination" class="flex flex-wrap items-center justify-between gap-2 p-3 bg-white border border-t-0 rounded-b-2xl text-xs">
+            <div class="flex items-center gap-2 text-slate-500">
+              <span id="stock-page-summary">แสดง 0 รายการ</span>
+              <label class="flex items-center gap-1">ต่อหน้า
+                <select id="stock-page-size" onchange="window.changeStockPageSize(this.value)" class="border rounded-lg px-2 py-1 bg-white font-bold text-slate-700">
+                  <option value="25">25</option><option value="50" selected>50</option><option value="100">100</option><option value="200">200</option>
+                </select>
+              </label>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="window.changeStockPage(-1)" id="stock-page-prev" class="px-3 py-2 rounded-lg border bg-slate-50 font-bold btn-touch">‹ ก่อนหน้า</button>
+              <span id="stock-page-indicator" class="font-bold text-slate-700 min-w-[64px] text-center">หน้า 1/1</span>
+              <button type="button" onclick="window.changeStockPage(1)" id="stock-page-next" class="px-3 py-2 rounded-lg border bg-slate-50 font-bold btn-touch">ถัดไป ›</button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -1042,7 +1064,7 @@ img, video { max-width: 100%; height: auto; }
             <span id="po-grand-total" class="text-2xl font-black text-indigo-600">฿0.00</span>
           </div>
 
-          <button onclick="window.confirmReceivePO()" class="w-full py-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-bold text-sm shadow-lg btn-touch">
+          <button onclick="window.confirmReceivePO()" data-sp-once class="w-full py-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-bold text-sm shadow-lg btn-touch">
             ✅ ยืนยันบันทึกรับของเข้าคลัง & ตั้งเจ้าหนี้
           </button>
         </div>
@@ -1091,7 +1113,7 @@ img, video { max-width: 100%; height: auto; }
           <p class="text-xs text-slate-500 mb-3">ยอดหนี้คงค้าง: <b id="rp-customer-debt" class="text-rose-600"></b></p>
           <input type="hidden" id="rp-customer-id">
           <input type="number" step="0.01" id="rp-amount" placeholder="จำนวนเงินที่รับชำระ" class="w-full border p-3 rounded-xl font-bold text-center mb-3 outline-none">
-          <button onclick="window.confirmReceivePayment()" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold btn-touch">✅ บันทึกรับชำระ</button>
+          <button onclick="window.confirmReceivePayment()" data-sp-once class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold btn-touch">✅ บันทึกรับชำระ</button>
         </div>
       </div>
 
@@ -1126,7 +1148,7 @@ img, video { max-width: 100%; height: auto; }
             </div>
             <div class="flex gap-2">
               <button onclick="window.backToReturnSelect()" class="flex-1 py-3 bg-slate-100 text-slate-500 rounded-xl font-bold btn-touch">‹ กลับไปแก้ไข</button>
-              <button onclick="window.executeReturn()" class="flex-[2] py-3 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold btn-touch">✅ ยืนยันคืนสินค้า</button>
+              <button onclick="window.executeReturn()" data-sp-once class="flex-[2] py-3 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold btn-touch">✅ ยืนยันคืนสินค้า</button>
             </div>
           </div>
         </div>
@@ -1168,7 +1190,7 @@ img, video { max-width: 100%; height: auto; }
 
         <div class="flex gap-2">
           <button onclick="window.closeModal('modal-bulk-image')" class="flex-1 py-3 bg-slate-100 text-slate-600 rounded-2xl font-bold btn-touch text-xs">ยกเลิก</button>
-          <button id="btn-start-bulk-image" onclick="window.startBulkImageImport()" class="flex-[2] py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-bold shadow-lg btn-touch text-xs">🚀 เริ่มจับคู่และนำเข้ารูปภาพ</button>
+          <button id="btn-start-bulk-image" onclick="window.startBulkImageImport()" data-sp-once class="flex-[2] py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-bold shadow-lg btn-touch text-xs">🚀 เริ่มจับคู่และนำเข้ารูปภาพ</button>
         </div>
       </div>
     </div>
@@ -1274,7 +1296,7 @@ img, video { max-width: 100%; height: auto; }
 
         <div class="flex gap-3 mt-4">
           <button onclick="window.closeModal('modal-cart')" class="flex-1 py-3.5 bg-slate-100 text-slate-500 rounded-2xl font-bold btn-touch text-xs">ขายต่อ</button>
-          <button onclick="window.processPaymentRequest()" class="flex-[2] py-3.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white rounded-2xl font-bold shadow-xl btn-touch text-xs">✅ ยืนยันชำระเงิน</button>
+          <button onclick="window.processPaymentRequest()" data-sp-once class="flex-[2] py-3.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white rounded-2xl font-bold shadow-xl btn-touch text-xs">✅ ยืนยันชำระเงิน</button>
         </div>
       </div>
     </div>
@@ -1363,7 +1385,7 @@ img, video { max-width: 100%; height: auto; }
               <div id="import-preview-box" class="hidden space-y-3">
                 <h5 class="font-bold text-slate-700">รายการพรีวิวยอดยกมา</h5>
                 <div id="import-preview-table" class="max-h-48 overflow-y-auto border rounded-xl"></div>
-                <button onclick="window.confirmOpeningStockImport()" class="w-full py-3 bg-emerald-600 text-white font-bold rounded-xl btn-touch">✅ ยืนยันยกยอดสินค้าเข้าคลัง</button>
+                <button onclick="window.confirmOpeningStockImport()" data-sp-once class="w-full py-3 bg-emerald-600 text-white font-bold rounded-xl btn-touch">✅ ยืนยันยกยอดสินค้าเข้าคลัง</button>
               </div>
             </div>
 <!-- TAB 4: CUSTOMERS -->
@@ -1547,7 +1569,7 @@ img, video { max-width: 100%; height: auto; }
           </div>
           <div class="flex gap-2">
             <button onclick="window.cancelCloseShift()" class="flex-1 py-3 bg-slate-100 text-slate-500 rounded-xl font-bold btn-touch">‹ กลับ</button>
-            <button onclick="window.confirmCloseShift()" class="flex-[2] py-3 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold btn-touch">✅ ยืนยันปิดร้านและนำเงินออก</button>
+            <button onclick="window.confirmCloseShift()" data-sp-once class="flex-[2] py-3 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold btn-touch">✅ ยืนยันปิดร้านและนำเงินออก</button>
           </div>
         </div>
 
@@ -1782,6 +1804,10 @@ window.formatMoney = formatMoney;
       let activePayMethod = 'CASH';
       let stockSortBy = 'name';
       let stockSortDir = 'asc';
+      // Large catalog guard: only render a small page of stock rows at a time.
+      let stockPage = 1;
+      let stockPageSize = 50;
+      let _stockLastFilterKey = '';
       let poTempItems = [];
       let pendingImportList = [];
       let scanner = null;
@@ -1798,92 +1824,152 @@ window.formatMoney = formatMoney;
       };
 
       window.startBulkImageImport = async function() {
+        if (window.__spBulkImageImportBusy) return;
+        window.__spBulkImageImportBusy = true;
         const jsonInput = document.getElementById('bulk-json-input');
         const filesInput = document.getElementById('bulk-image-files-input');
         const btn = document.getElementById('btn-start-bulk-image');
         const progressWrap = document.getElementById('bulk-image-progress-wrap');
         const progressBar = document.getElementById('bulk-image-progress-bar');
         const progressText = document.getElementById('bulk-image-progress-text');
+        const originalLabel = btn ? btn.innerText : '🚀 เริ่มจับคู่และนำเข้ารูปภาพ';
+        const compressForStorage = async (file) => {
+          if (!file || !/^image\//i.test(file.type || '')) throw new Error('ไฟล์ไม่ใช่รูปภาพที่รองรับ');
+          let bmp;
+          try { bmp = await createImageBitmap(file); }
+          catch (_) { throw new Error('อ่าน/แปลงรูปนี้ไม่ได้ กรุณาแปลงเป็น JPG, PNG หรือ WEBP ก่อน'); }
+          try {
+            const scale = Math.min(1, 1000 / Math.max(bmp.width, bmp.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(bmp.width * scale));
+            canvas.height = Math.max(1, Math.round(bmp.height * scale));
+            const ctx = canvas.getContext('2d', { alpha: false });
+            if (!ctx) throw new Error('เบราว์เซอร์ไม่สามารถประมวลผลรูปได้');
+            ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+            let quality = 0.78, blob = null;
+            for (let attempt = 0; attempt < 4; attempt++) {
+              blob = await new Promise((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error('บีบอัดรูปไม่สำเร็จ')), 'image/jpeg', quality));
+              if (blob.size <= 350 * 1024) break;
+              quality = Math.max(0.52, quality - 0.08);
+            }
+            return blob;
+          } finally { try { bmp.close(); } catch (_) {} }
+        };
 
-        if (!jsonInput.files[0]) return window.showAlert("ข้อมูลไม่ครบ", "กรุณาเลือกไฟล์ image mapping.json", true);
-        if (!filesInput.files.length) return window.showAlert("ข้อมูลไม่ครบ", "กรุณาเลือกไฟล์รูปภาพสินค้าอย่างน้อย 1 ไฟล์", true);
-
-        let mappingData = {};
         try {
-          const jsonText = await jsonInput.files[0].text();
-          mappingData = JSON.parse(jsonText);
-        } catch (err) {
-          return window.showAlert("ไฟล์ JSON ไม่ถูกต้อง", "ไม่สามารถอ่านโครงสร้างไฟล์ JSON ได้", true);
-        }
+          if (!jsonInput?.files?.[0]) return window.showAlert("ข้อมูลไม่ครบ", "กรุณาเลือกไฟล์ image mapping.json", true);
+          if (!filesInput?.files?.length) return window.showAlert("ข้อมูลไม่ครบ", "กรุณาเลือกไฟล์รูปภาพสินค้าอย่างน้อย 1 ไฟล์", true);
 
-        const imageFilesMap = {};
-        Array.from(filesInput.files).forEach(f => {
-          imageFilesMap[f.name] = f;
-        });
+          let mappingData = {};
+          try {
+            mappingData = JSON.parse(await jsonInput.files[0].text());
+          } catch (err) {
+            return window.showAlert("ไฟล์ JSON ไม่ถูกต้อง", "ไม่สามารถอ่านโครงสร้างไฟล์ JSON ได้", true);
+          }
+          if (!mappingData || Array.isArray(mappingData) || typeof mappingData !== 'object') {
+            return window.showAlert("รูปแบบ JSON ไม่ถูกต้อง", "ไฟล์ต้องเป็น object ที่จับคู่ชื่อสินค้าแม่กับชื่อไฟล์ภาพ", true);
+          }
 
-        const entries = Object.entries(mappingData);
-        if (entries.length === 0) return window.showAlert("ไม่มีข้อมูล", "ไฟล์ JSON ไม่มีรายการจับคู่รูปภาพ", true);
+          const filesByName = new Map();
+          Array.from(filesInput.files).forEach(f => filesByName.set(String(f.name).toLowerCase(), f));
 
-        btn.disabled = true;
-        btn.innerText = "กำลังประมวลผล...";
-        progressWrap.classList.remove('hidden');
+          const normalizeName = value => String(value || '').normalize('NFC').trim().toLocaleLowerCase('th');
+          const productsByName = new Map();
+          Object.values(db.products || {}).forEach(p => {
+            const key = normalizeName(p.name);
+            if (!productsByName.has(key)) productsByName.set(key, []);
+            productsByName.get(key).push(p);
+          });
 
-        let successCount = 0;
-        let processedCount = 0;
-        const client = window.getSupabaseClient();
+          const entries = Object.entries(mappingData);
+          if (!entries.length) return window.showAlert("ไม่มีข้อมูล", "ไฟล์ JSON ไม่มีรายการจับคู่รูปภาพ", true);
 
-        for (const [productName, fileName] of entries) {
-          processedCount++;
-          const pct = Math.round((processedCount / entries.length) * 100);
-          progressBar.style.width = `${pct}%`;
-          progressText.innerText = `${processedCount} / ${entries.length} - กำลังประมวลผล: ${productName}`;
+          const plan = [], missingFile = [], missingProduct = [], ambiguous = [];
+          for (const [productName, fileName] of entries) {
+            const file = filesByName.get(String(fileName || '').toLowerCase());
+            const matches = productsByName.get(normalizeName(productName)) || [];
+            if (!file) { missingFile.push(String(fileName || productName)); continue; }
+            if (matches.length === 0) { missingProduct.push(productName); continue; }
+            if (matches.length > 1) { ambiguous.push(productName); continue; }
+            plan.push({ product: matches[0], file });
+          }
 
-          const file = imageFilesMap[fileName];
-          if (!file) continue;
+          if (!plan.length) {
+            return window.showAlert("ไม่พบรายการที่จับคู่ได้", `พบไฟล์ ${filesInput.files.length} ไฟล์ แต่ไม่มีรายการที่ตรงทั้งชื่อสินค้าและไฟล์ภาพ`, true);
+          }
 
-          // Find product by name
-          const _nm = (t) => String(t || '').normalize('NFC').trim();
-        const p = Object.values(db.products).find(x => _nm(x.name) === _nm(productName));
-          if (!p) continue;
+          const client = window.getSupabaseClient?.();
+          if (!client) {
+            return window.showAlert("ยังไม่ได้เชื่อมต่อ Supabase", "การนำเข้ารูปภาพจำนวนมากต้องอัปโหลดไป Supabase Storage ก่อน เพื่อป้องกันการเก็บ Base64 จำนวนมากจนแอปช้า/พื้นที่เต็ม กรุณาตรวจการเชื่อมต่อและ Storage policy แล้วลองใหม่", true);
+          }
 
-          // Upload to Supabase storage if client exists
-          let publicUrl = '';
-          if (client) {
-            try {
-              const path = `product-${p.id}-${Date.now()}.${file.name.split('.').pop()}`;
-              const { error: upErr } = await client.storage.from('product-images').upload(path, file, { upsert: true });
-              if (!upErr) {
+          if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); btn.innerText = 'กำลังอัปโหลดรูปภาพ…'; }
+          progressWrap?.classList.remove('hidden');
+          if (progressBar) progressBar.style.width = '0%';
+          if (progressText) progressText.innerText = `0 / ${plan.length} — เตรียมอัปโหลด`;
+
+          let completed = 0, successCount = 0;
+          const failures = [];
+          let nextIndex = 0;
+          const worker = async () => {
+            while (true) {
+              const idx = nextIndex++;
+              if (idx >= plan.length) return;
+              const { product, file } = plan[idx];
+              try {
+                const compressed = await compressForStorage(file);
+                const safeId = String(product.code || product.id).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 100);
+                const path = `products/${safeId}/product.jpg`;
+                const { error: uploadError } = await client.storage.from('product-images').upload(path, compressed, {
+                  upsert: true,
+                  contentType: 'image/jpeg',
+                  cacheControl: '31536000'
+                });
+                if (uploadError) throw uploadError;
                 const { data } = client.storage.from('product-images').getPublicUrl(path);
-                publicUrl = data.publicUrl;
+                if (!data?.publicUrl) throw new Error('ไม่สามารถสร้าง URL รูปภาพสาธารณะได้');
+                product.imageUrl = data.publicUrl;
+                product.image = '📦';
+                successCount++;
+              } catch (err) {
+                failures.push(`${product.name}: ${err?.message || String(err)}`);
+              } finally {
+                completed++;
+                if (progressBar) progressBar.style.width = `${Math.round(completed / plan.length * 100)}%`;
+                if (progressText) progressText.innerText = `${completed} / ${plan.length} — สำเร็จ ${successCount} • ล้มเหลว ${failures.length}`;
+                await new Promise(resolve => setTimeout(resolve, 0));
               }
-            } catch (e) {}
+            }
+          };
+
+          await Promise.all([worker(), worker(), worker()]);
+          if (successCount) {
+            window.persist?.();
+            window.renderStockTable?.();
+            window.renderSaleHome?.();
           }
 
-          if (publicUrl) {
-            p.imageUrl = publicUrl;
+          const skipped = missingFile.length + missingProduct.length + ambiguous.length;
+          const summary = `อัปโหลดสำเร็จ ${successCount}/${plan.length} รูป` +
+            (failures.length ? `\nอัปโหลดไม่สำเร็จ ${failures.length} รูป` : '') +
+            (missingFile.length ? `\nไม่พบไฟล์ ${missingFile.length} รายการ` : '') +
+            (missingProduct.length ? `\nไม่พบสินค้า ${missingProduct.length} รายการ` : '') +
+            (ambiguous.length ? `\nชื่อสินค้าซ้ำ/กำกวม ${ambiguous.length} รายการ` : '') +
+            (failures.length ? `\n\nตัวอย่างข้อผิดพลาด:\n${failures.slice(0, 5).join('\n')}` : '');
+          if (successCount === plan.length && !skipped) {
+            window.closeModal('modal-bulk-image');
+            window.showAlert("นำเข้ารูปภาพเรียบร้อย", summary, false);
           } else {
-            // BUG FIX: เดิม fallback เป็น URL.createObjectURL(file) ซึ่งเป็น blob: URL ที่ใช้ได้
-            // แค่ในแท็บ/เซสชันปัจจุบันเท่านั้น — พอ persist() ลง localStorage แล้วรีเฟรชหน้าเว็บ
-            // URL นี้จะใช้ไม่ได้ทันที รูปหายทุกครั้ง (ไม่สอดคล้องกับจุดถ่ายรูปสินค้าทีละชิ้นที่ใช้
-            // base64 data URL เป็น fallback แทน ซึ่งอยู่ข้ามการรีเฟรชได้ปกติ) เปลี่ยนมาใช้
-            // FileReader.readAsDataURL() แบบเดียวกันให้สอดคล้องกัน รูปจะไม่หายหลัง reload อีกต่อไป
-            p.imageUrl = await new Promise((resolve) => {
-              const reader = new FileReader();
-              reader.onload = () => resolve(reader.result);
-              reader.onerror = () => resolve('');
-              reader.readAsDataURL(file);
-            });
+            window.showAlert("นำเข้ารูปภาพเสร็จบางส่วน", summary + "\n\nรายการที่ไม่สำเร็จยังคงอยู่ในไฟล์ต้นทาง สามารถแก้ไขแล้วนำเข้าใหม่ได้", failures.length > 0);
           }
-          successCount++;
+        } catch (err) {
+          console.error('Bulk image import failed:', err);
+          window.showAlert("นำเข้ารูปภาพไม่สำเร็จ", err?.message || String(err), true);
+        } finally {
+          window.__spBulkImageImportBusy = false;
+          if (btn) { btn.disabled = false; btn.removeAttribute('aria-busy'); btn.innerText = originalLabel; }
         }
-
-        btn.disabled = false;
-        btn.innerText = "🚀 เริ่มจับคู่และนำเข้ารูปภาพ";
-        window.persist?.();
-        window.closeModal('modal-bulk-image');
-        window.renderStockTable();
-        window.renderSaleHome?.();
-        window.showAlert("นำเข้ารูปภาพเรียบร้อย", `จับคู่และอัปโหลดรูปภาพสำเร็จ ${successCount} รายการ จากทั้งหมด ${entries.length} รายการ`, false);
       };
 
       // ==========================================
@@ -3724,16 +3810,18 @@ window.formatMoney = formatMoney;
       };
 
       window.renderStockTable = function() {
-        // Clear any selection on every re-render (search/filter/sort change the row set, so a
-        // stale selection referencing rows no longer shown would be confusing) — also hides
-        // the bulk toolbar until the user checks something again.
-        selectedProductIds.clear();
-        window.updateBulkToolbar();
-
-        const search = document.getElementById('stock-search-input').value.toLowerCase();
-        const catFilter = document.getElementById('stock-category-filter').value;
-        const statusFilter = document.getElementById('stock-status-filter').value;
+        const search = (document.getElementById('stock-search-input')?.value || '').trim().toLowerCase();
+        const catFilter = document.getElementById('stock-category-filter')?.value || 'ALL';
+        const statusFilter = document.getElementById('stock-status-filter')?.value || 'ALL';
         const tbody = document.getElementById('stock-table-body');
+        const filterKey = [search, catFilter, statusFilter].join('|');
+        if (filterKey !== _stockLastFilterKey) {
+          // A changed filter invalidates the current page and selection; page navigation does not.
+          stockPage = 1;
+          selectedProductIds.clear();
+          _stockLastFilterKey = filterKey;
+        }
+        window.updateBulkToolbar();
 
         const catSel = document.getElementById('stock-category-filter');
         if (catSel.options.length <= 1) {
@@ -3786,12 +3874,31 @@ window.formatMoney = formatMoney;
         };
         if (sorters[stockSortBy]) flt.sort(sorters[stockSortBy]);
 
-        if (flt.length === 0) {
+        const totalRows = flt.length;
+        const totalPages = Math.max(1, Math.ceil(totalRows / stockPageSize));
+        stockPage = Math.max(1, Math.min(stockPage, totalPages));
+        const startIndex = (stockPage - 1) * stockPageSize;
+        const pageRows = flt.slice(startIndex, startIndex + stockPageSize);
+
+        const pageSummary = document.getElementById('stock-page-summary');
+        const pageIndicator = document.getElementById('stock-page-indicator');
+        const prevBtn = document.getElementById('stock-page-prev');
+        const nextBtn = document.getElementById('stock-page-next');
+        const pageSizeSelect = document.getElementById('stock-page-size');
+        if (pageSummary) pageSummary.textContent = totalRows
+          ? `แสดง ${startIndex + 1}-${Math.min(startIndex + pageRows.length, totalRows)} จาก ${totalRows.toLocaleString('th-TH')} รายการ`
+          : 'แสดง 0 รายการ';
+        if (pageIndicator) pageIndicator.textContent = `หน้า ${stockPage}/${totalPages}`;
+        if (prevBtn) prevBtn.disabled = stockPage <= 1;
+        if (nextBtn) nextBtn.disabled = stockPage >= totalPages;
+        if (pageSizeSelect && pageSizeSelect.value !== String(stockPageSize)) pageSizeSelect.value = String(stockPageSize);
+
+        if (totalRows === 0) {
           tbody.innerHTML = `<tr><td colspan="14" class="p-8 text-center text-slate-400 font-bold">ไม่พบรายการสินค้าที่ตรงเงื่อนไข</td></tr>`;
           return;
         }
 
-        tbody.innerHTML = flt.map((item, idx) => {
+        tbody.innerHTML = pageRows.map((item, pageIdx) => {
           const p = item.p, v = item.v, isBelowMin = item.isBelowMin, isOut = item.isOut;
           const fractionsHtml = (v.fractions || []).map(f => `
             <span class="inline-block bg-slate-100 border rounded px-1.5 py-0.5 mr-1 mb-1 text-[10px] font-bold text-slate-600">
@@ -3824,7 +3931,7 @@ window.formatMoney = formatMoney;
           return `
             <tr class="hover:bg-indigo-50/40 border-b even:bg-slate-50/60 transition-colors">
               <td class="p-3 text-center"><input type="checkbox" class="stock-row-checkbox w-4 h-4 rounded accent-indigo-600" data-pid="${p.id}" ${selectedProductIds.has(p.id) ? 'checked' : ''} onchange="window.toggleProductSelection('${p.id}', this.checked)"></td>
-              <td class="p-3 text-center font-bold text-slate-400">${idx + 1}</td>
+              <td class="p-3 text-center font-bold text-slate-400">${startIndex + pageIdx + 1}</td>
               <td class="p-3 text-center">${imgThumb}</td>
               <td class="p-3 whitespace-nowrap">
                 <span class="text-[10px] font-bold text-indigo-600 bg-indigo-50 border border-indigo-100 rounded-full px-2 py-0.5">
@@ -3848,6 +3955,16 @@ window.formatMoney = formatMoney;
             </tr>
           `;
         }).join('');
+      };
+
+      window.changeStockPage = function(delta) {
+        stockPage = Math.max(1, stockPage + (parseInt(delta, 10) || 0));
+        window.renderStockTable();
+      };
+      window.changeStockPageSize = function(value) {
+        stockPageSize = Math.max(10, Math.min(200, parseInt(value, 10) || 50));
+        stockPage = 1;
+        window.renderStockTable();
       };
 
       // ==========================================
@@ -4641,13 +4758,17 @@ window.formatMoney = formatMoney;
         db.categories = db.categories || [];
         const catNames = new Set(db.categories.map(c => c.name));
         let added = 0, updated = 0;
+        // Build one SKU/code index instead of scanning all existing products for every import group.
+        const existingByCode = new Map(
+          Object.values(db.products || {}).filter(p => !p.isDeleted).map(p => [String(p.code || ''), p])
+        );
         pendingImportList.forEach(g => {
           const cat = (g.category && g.category !== 'ไม่ระบุหมวด') ? g.category : 'อื่นๆ';
           if (!catNames.has(cat)) {   // หมวดจากไฟล์ที่ยังไม่มีในระบบ — สร้างให้ตามชื่อในไฟล์ (เดิมตกไป "อื่นๆ" ถ้าไม่อยู่ในตารางแม็ป)
             db.categories.push({ id: 'cat-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: cat, icon: '📦', color: '#64748b' });
             catNames.add(cat);
           }
-          const existing = Object.values(db.products).find(p => p.code === g.code && !p.isDeleted);
+          const existing = existingByCode.get(String(g.code || ''));
           const mk = nv => ({ id: nv.id, sizeName: nv.sizeName, sku: nv.sku, barcode: nv.barcode, cost: nv.cost, price: nv.price, stock: nv.stock, fractions: [] });
           if (existing) {
             existing.name = g.name; existing.cat = [cat];
@@ -4757,6 +4878,11 @@ window.formatMoney = formatMoney;
         if (billsEl) {
           const q = (document.getElementById('ar-bills-search')?.value || '').trim().toLowerCase();
           let bills = (db.bills || []).slice().reverse();
+          const returnedByBill = new Map();
+          (db.returns || []).forEach(r => {
+            const key = r.billId;
+            returnedByBill.set(key, (returnedByBill.get(key) || 0) + (+r.amount || 0));
+          });
           if (q) {
             bills = bills.filter(b => {
               const cName = (b.customerId && b.customerId !== 'GENERAL' && db.customers[b.customerId]) ? db.customers[b.customerId].name : 'ลูกค้าทั่วไป';
@@ -4769,7 +4895,7 @@ window.formatMoney = formatMoney;
             // Show how much (if anything) has been returned against this bill so far — the old
             // version only showed a boolean "fully returned" badge and said nothing about a
             // partial return, which looked identical to a bill nobody had touched.
-            const returnedSoFar = (db.returns || []).filter(r => r.billId === b.id).reduce((s, r) => s + r.amount, 0);
+            const returnedSoFar = returnedByBill.get(b.id) || 0;
             let statusBadge = '';
             if (b.isRefunded) statusBadge = '<span class="text-rose-500 font-bold">คืนสินค้าครบแล้ว</span>';
             else if (returnedSoFar > 0) statusBadge = `<span class="text-amber-600 font-bold">คืนแล้ว ${formatMoney(returnedSoFar)}</span>`;
@@ -5837,7 +5963,7 @@ window.handleProductPhotoSelect = function(e) {
       const canvas = document.createElement('canvas');
       canvas.width = width; canvas.height = height;
       canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-      pmPhotoDataUrl = canvas.toDataURL('image/jpeg', 0.75);
+      pmPhotoDataUrl = canvas.toDataURL('image/jpeg', 0.72);
       pmPhotoChanged = true;
       document.getElementById('pm-photo-preview').src = pmPhotoDataUrl;
       document.getElementById('pm-photo-preview').classList.remove('hidden');
@@ -6129,12 +6255,13 @@ window.saveProduct = async function() {
           const path = `${pid}_${Date.now()}.jpg`;
           const { error: upErr } = await c.storage.from('product-images').upload(path, blob, { contentType: 'image/jpeg', upsert: true });
           if (!upErr) { const { data } = c.storage.from('product-images').getPublicUrl(path); imageUrl = data.publicUrl; }
-          else { imageUrl = pmPhotoDataUrl; }
+          else { imageUrl = null; console.warn('product photo upload failed; Base64 fallback disabled', upErr); window.showToast?.('บันทึกสินค้าได้ แต่รูปยังไม่ถูกอัปโหลด กรุณาเปิดจัดการรูปสินค้าแล้วอัปโหลดอีกครั้ง'); }
         } else {
-          imageUrl = pmPhotoDataUrl;
+          imageUrl = null;
+          window.showToast?.('ยังไม่เชื่อมต่อ Supabase จึงไม่ได้เก็บรูปแบบ Base64 ในฐานข้อมูล');
         }
-      } catch (e) { imageUrl = pmPhotoDataUrl; console.warn('product photo upload failed, kept locally', e); }
-      imageEmoji = '';
+      } catch (e) { imageUrl = null; console.warn('product photo upload failed; Base64 fallback disabled', e); window.showToast?.('อัปโหลดรูปไม่สำเร็จ จึงบันทึกสินค้าโดยไม่แนบรูป'); }
+      imageEmoji = imageUrl ? '' : '📦';
     } else {
       imageUrl = null; // user cleared the photo in favor of an emoji
     }
@@ -8078,7 +8205,7 @@ function rowHtml(r,i){
   if(r.status==='noimg'){ ch=chip('c-gray','📭 ยังไม่มีรูป'); }
   if(r.status==='broken'){ ch=chip('c-bad','⚠️ '+esc(r.reason)); }
   if(r.status==='local'){ ch=chip('c-warn','💾 รูปอยู่ในเครื่องนี้เท่านั้น ยังไม่ขึ้น Storage'); }
-  if(edit){ a.push(['upload','📷 ถ่าย/เลือกรูป','pri']); a.push(['pickfile','เลือกจากไฟล์ที่ไม่ได้ใช้','']); if(r.status==='broken') a.push(['clearlink','ล้างลิงก์','bad']); if(r.status==='local') a.push(['uploadlocal','⬆ อัปโหลดขึ้น Storage','ok']); }
+  if(edit){ a.push(['upload','📷 ถ่าย/เลือกรูป','pri']); a.push(['pickfile','🔎 เลือกรูปที่ยังไม่จับคู่','']); if(r.status==='broken') a.push(['clearlink','ล้างลิงก์','bad']); if(r.status==='local') a.push(['uploadlocal','⬆ อัปโหลดขึ้น Storage','ok']); }
   const cur=imgUrlOf(p);
   return '<div class="im-row" data-i="'+i+'">'+thumb(r.status==='local'?cur:'')+'<div class="im-main"><div class="im-t">'+esc(p.name)+'</div><div class="im-s">'+sub+'</div>'+ch+'<div class="im-acts">'+a.map(x=>'<button type="button" class="'+x[2]+'" data-act="'+x[0]+'">'+x[1]+'</button>').join('')+'</div></div></div>';
 }
@@ -8122,21 +8249,30 @@ async function guarded(fn){
 
 /* ---------- อัปโหลด ---------- */
 async function compress(file,max){
-  max=max||900;
-  try{
-    const bmp=await createImageBitmap(file), k=Math.min(1,max/Math.max(bmp.width,bmp.height));
-    const cv=document.createElement('canvas'); cv.width=Math.max(1,Math.round(bmp.width*k)); cv.height=Math.max(1,Math.round(bmp.height*k));
-    const x=cv.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,cv.width,cv.height); x.drawImage(bmp,0,0,cv.width,cv.height);
-    return await new Promise((res,rej)=>cv.toBlob(b=>b?res(b):rej(new Error('แปลงรูปไม่สำเร็จ')),'image/jpeg',0.82));
-  }catch(e){
-    if(file.size<=10*1024*1024&&/^image\/(jpeg|png|webp|gif)$/.test(file.type)) return file;
-    throw new Error('อ่านไฟล์รูปไม่ได้ (รองรับ JPG/PNG/WEBP/GIF)');
-  }
+  max=max||1000;
+  if(!file||!/^image\//i.test(file.type||'')) throw new Error('ไฟล์ที่เลือกไม่ใช่รูปภาพ');
+  let bmp;
+  try { bmp=await createImageBitmap(file); }
+  catch(e) { throw new Error('อ่านรูปภาพนี้ไม่ได้ กรุณาใช้ JPG, PNG หรือ WEBP'); }
+  try {
+    const scale=Math.min(1,max/Math.max(bmp.width,bmp.height));
+    const cv=document.createElement('canvas'); cv.width=Math.max(1,Math.round(bmp.width*scale)); cv.height=Math.max(1,Math.round(bmp.height*scale));
+    const ctx=cv.getContext('2d',{alpha:false}); if(!ctx) throw new Error('เบราว์เซอร์ไม่รองรับการบีบอัดรูป');
+    ctx.fillStyle='#fff'; ctx.fillRect(0,0,cv.width,cv.height); ctx.drawImage(bmp,0,0,cv.width,cv.height);
+    let quality=.78, blob=null;
+    for(let i=0;i<4;i++){
+      blob=await new Promise((resolve,reject)=>cv.toBlob(b=>b?resolve(b):reject(new Error('แปลงรูปไม่สำเร็จ')),'image/jpeg',quality));
+      if(blob.size<=350*1024) break;
+      quality=Math.max(.52,quality-.08);
+    }
+    return blob;
+  } finally { try{bmp.close();}catch(e){} }
 }
+
 async function uploadFor(p,fileOrBlob){
   const c=client(); if(!c) throw new Error('ยังไม่ได้เชื่อมต่อ Supabase');
   const blob=fileOrBlob.__done?fileOrBlob:await compress(fileOrBlob);
-  const ext=blob.type==='image/png'?'png':blob.type==='image/webp'?'webp':blob.type==='image/gif'?'gif':'jpg';
+  const ext='jpg';
   const path='product-'+p.id+'-'+Date.now()+'.'+ext;
   const {error}=await c.storage.from(BUCKET).upload(path,blob,{contentType:blob.type||'image/jpeg',upsert:true});
   if(error) throw error;
@@ -8172,8 +8308,8 @@ async function onAct(act,row,j){
   if(act==='pickprod') return openPicker('เลือกสินค้าที่จะใช้รูปนี้',S.prods.map(p=>({id:String(p.id),label:p.name,sub:(p.code||'')+(imgUrlOf(p)?' • มีรูปอยู่แล้ว':' • ยังไม่มีรูป'),thumb:imgUrlOf(p)})),pid=>{
     const p=S.prods.find(x=>String(x.id)===pid); if(!p) return;
     guarded(async()=>{ if(imgUrlOf(p)&&!confirm('สินค้า "'+p.name+'" มีรูปอยู่แล้ว ต้องการแทนที่?')) return; setLink(p,row.file); await finish('ผูกรูปกับ «'+p.name+'» แล้ว'); }); });
-  if(act==='pickfile'){ const unused=S.rows.filter(r=>r.status==='orphan'||r.status==='ambiguous'||r.status==='match'||r.status==='conflict');
-    return openPicker('เลือกไฟล์รูปสำหรับ «'+p0.name+'»',unused.map(r=>({id:r.file.path,label:r.file.path,sub:kb(r.file.size),thumb:pub(r.file.path)})),path=>{
+  if(act==='pickfile'){ const unused=S.rows.filter(r=>r.status==='orphan'||r.status==='ambiguous');
+    return openPicker('เลือกรูปที่ยังไม่จับคู่ให้ «'+p0.name+'»',unused.map(r=>({id:r.file.path,label:r.file.path,sub:kb(r.file.size)+' • ยังไม่มีสินค้าอ้างอิง',thumb:pub(r.file.path)})),path=>{
       const f=S.files.find(x=>x.path===path); if(!f) return; guarded(async()=>{ setLink(p0,f); await finish('ผูกรูปกับ «'+p0.name+'» แล้ว'); }); }); }
   if(act==='upload'||act==='uploadshared'){ pendingProd=act==='uploadshared'?row.products[j||0]:p0; $('im-one-file').value=''; return $('im-one-file').click(); }
   if(act==='delfile') return guarded(async()=>{ if(!confirm('ลบไฟล์ "'+row.file.path+'" ออกจาก Storage ถาวร?\nย้อนกลับไม่ได้')) return; await removeFiles([row.file.path]); analyze(); render(); notify('ลบไฟล์แล้ว'); });
@@ -8278,5 +8414,120 @@ window.__headerTips={TIPS:TIPS};
 </script>
 
 <!-- SMART-POS v1.0.3: variant-specific goods receipt, server-ledger contract, private delivery note storage -->
+
+<script id="smart-pos-responsive-feedback">
+(function(){
+  'use strict';
+  var soundKey = 'pos_ui_click_sound';
+  var soundOn = true;
+  try { soundOn = localStorage.getItem(soundKey) !== '0'; } catch(_) {}
+  var audio = null, lastButton = null;
+  function getAudio(){
+    if (audio) return audio;
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    try { audio = new Ctx(); } catch(_) { audio = null; }
+    return audio;
+  }
+  function beep(){
+    if (!soundOn) return;
+    var ctx = getAudio(); if (!ctx) return;
+    try {
+      if (ctx.state === 'suspended') ctx.resume();
+      var osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.type = 'sine'; osc.frequency.value = 660;
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.035, ctx.currentTime + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.055);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(); osc.stop(ctx.currentTime + 0.06);
+    } catch(_) {}
+  }
+  function paintSoundButton(){
+    var b = document.getElementById('sp-sound-toggle');
+    if (!b) return;
+    b.textContent = soundOn ? '🔊' : '🔇';
+    b.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
+    b.title = soundOn ? 'ปิดเสียงตอบรับการกด' : 'เปิดเสียงตอบรับการกด';
+  }
+  window.togglePOSClickSound = function(){
+    soundOn = !soundOn;
+    try { localStorage.setItem(soundKey, soundOn ? '1' : '0'); } catch(_) {}
+    paintSoundButton();
+    if (soundOn) beep();
+    if (window.showToast) window.showToast(soundOn ? 'เปิดเสียงตอบรับการกดแล้ว' : 'ปิดเสียงตอบรับการกดแล้ว');
+  };
+  document.addEventListener('pointerdown', function(e){
+    var b = e.target && e.target.closest ? e.target.closest('button,[role="button"],.btn-touch') : null;
+    if (!b || b.disabled || b.getAttribute('aria-disabled') === 'true') return;
+    lastButton = b;
+    b.classList.add('sp-pressed');
+    window.setTimeout(function(){ try { b.classList.remove('sp-pressed'); } catch(_) {} }, 180);
+    if (b.id !== 'sp-sound-toggle') beep();
+  }, true);
+  document.addEventListener('click', function(e){
+    var b = e.target && e.target.closest ? e.target.closest('[data-sp-once]') : null;
+    if (!b) return;
+    var now = Date.now(), last = +(b.dataset.spLastClick || 0);
+    if (now - last < 900) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      return;
+    }
+    b.dataset.spLastClick = String(now);
+    b.classList.add('sp-action-busy');
+    b.setAttribute('aria-busy', 'true');
+    window.setTimeout(function(){
+      b.classList.remove('sp-action-busy');
+      b.removeAttribute('aria-busy');
+    }, 1400);
+  }, true);
+  window.__spGetLastActionButton = function(){ return lastButton; };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paintSoundButton);
+  else paintSoundButton();
+})();
+</script>
+<script id="smart-pos-async-action-guard">
+(function(){
+  'use strict';
+  var busy = Object.create(null);
+  function wrap(name, key, label){
+    var original = window[name];
+    if (typeof original !== 'function' || original.__spBusyWrapped) return;
+    var wrapped = async function(){
+      if (busy[key]) {
+        if (window.showToast) window.showToast('กำลัง' + label + 'อยู่ กรุณารอสักครู่');
+        return;
+      }
+      busy[key] = true;
+      var btn = window.__spGetLastActionButton ? window.__spGetLastActionButton() : null;
+      if (btn && btn.tagName === 'BUTTON') {
+        btn.classList.add('sp-action-busy');
+        btn.setAttribute('aria-busy','true');
+      }
+      try { return await original.apply(this, arguments); }
+      finally {
+        busy[key] = false;
+        if (btn) { btn.classList.remove('sp-action-busy'); btn.removeAttribute('aria-busy'); }
+      }
+    };
+    wrapped.__spBusyWrapped = true;
+    window[name] = wrapped;
+  }
+  function install(){
+    wrap('confirmOpeningStockImport','productImport','นำเข้าสินค้า');
+    wrap('startBulkImageImport','bulkImage','นำเข้ารูปภาพ');
+    wrap('processPaymentRequest','payment','บันทึกการขาย');
+    wrap('forceSyncNow','sync','ซิงก์ข้อมูล');
+    wrap('confirmReceivePO','receivePO','บันทึกรับสินค้า');
+    wrap('executeReturn','return','บันทึกการคืนสินค้า');
+    wrap('confirmCloseShift','closeShift','ปิดกะ');
+    wrap('confirmReceivePayment','receivePayment','บันทึกรับชำระ');
+  }
+  install();
+  document.addEventListener('DOMContentLoaded', install);
+  window.__spBusyActions = busy;
+})();
+</script>
+
 </body>
 </html>
