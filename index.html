@@ -2727,20 +2727,55 @@ window.formatMoney = formatMoney;
           }
           return true;
         } catch (err) {
+          // เก็บสาเหตุจริงไว้ให้หน้าสถานะ/ผู้ดูแลตรวจสอบได้ ไม่ตีความว่าเป็นปัญหารูปภาพ
+          window._lastProductSyncError = {
+            message: err?.message || String(err),
+            code: err?.code || null,
+            details: err?.details || null,
+            hint: err?.hint || null,
+            at: new Date().toISOString()
+          };
           console.error("Products SQL sync error:", err);
-          if (!isQuiet) window.showAlert("ข้อผิดพลาดในการซิงค์สินค้า", err.message, true);
+          if (!isQuiet) window.showAlert("ข้อผิดพลาดในการซิงค์สินค้า", err.message || String(err), true);
           return false;
         }
       };
 
-      let _prodSyncPromise = null;   // กันซิงค์สินค้าซ้อนกัน (บันทึกสินค้า + คิวซิงค์ + ปุ่มซิงค์)
-      window.syncProductsToSupabase = function(isQuiet) {
+      // Circuit breaker: เมื่อซิงค์แคตตาล็อกไม่ผ่าน ห้ามทุกจุดเรียกซ้ำถี่ ๆ
+      // เพิ่มเวลาพักแบบ exponential สูงสุด 5 นาที; การกด forceSyncNow เป็นการลองใหม่โดยผู้ใช้
+      let _prodSyncPromise = null;
+      let _prodSyncFailures = 0;
+      let _prodSyncRetryAt = 0;
+      window.syncProductsToSupabase = function(isQuiet, forceRetry) {
+        // Global emergency pause: never send catalog data while sync is paused.
+        if (db.settings && db.settings.syncPaused === true) return Promise.resolve(false);
         if (_prodSyncPromise) return _prodSyncPromise;
-        _prodSyncPromise = window._syncProductsImpl(isQuiet).finally(() => { _prodSyncPromise = null; });
+        if (!forceRetry && Date.now() < _prodSyncRetryAt) {
+          return Promise.resolve(false);
+        }
+        _prodSyncPromise = (async () => {
+          const ok = await window._syncProductsImpl(isQuiet);
+          if (ok) {
+            _prodSyncFailures = 0;
+            _prodSyncRetryAt = 0;
+            window._lastProductSyncError = null;
+          } else {
+            _prodSyncFailures = Math.min(8, _prodSyncFailures + 1);
+            const delay = Math.min(300000, 15000 * Math.pow(2, _prodSyncFailures - 1));
+            _prodSyncRetryAt = Date.now() + delay;
+            console.warn('Product sync paused after failure; next retry in', Math.round(delay / 1000), 'seconds', window._lastProductSyncError || '');
+          }
+          return ok;
+        })().finally(() => { _prodSyncPromise = null; });
         return _prodSyncPromise;
+      };
+      window.getProductSyncStatus = function() {
+        return { paused: Date.now() < _prodSyncRetryAt, retryAt: _prodSyncRetryAt || null, failures: _prodSyncFailures, lastError: window._lastProductSyncError || null };
       };
 
       window.syncTransactionsToSupabase = async function(isQuiet = false) {
+        // Global emergency pause: never send transactions while sync is paused.
+        if (db.settings && db.settings.syncPaused === true) return false;
         const client = window.getSupabaseClient();
         if (!client) return false;
 
@@ -2816,6 +2851,10 @@ window.formatMoney = formatMoney;
       };
 
       window.forceSyncNow = async function() {
+        if (db.settings && db.settings.syncPaused === true) {
+          window.showAlert?.('หยุดการซิงก์ชั่วคราว', 'ระบบซิงก์ถูกพักไว้ กรุณาเปิดระบบซิงก์ก่อนดำเนินการ', true);
+          return false;
+        }
         const client = window.getSupabaseClient();
         if (!client) {
           window.showAlert("ไม่ได้เชื่อมต่อ Supabase", "กรุณากรอก Project URL และ Key ในศูนย์การตั้งค่าก่อน", true);
@@ -2833,12 +2872,17 @@ window.formatMoney = formatMoney;
           const _ver = await window.checkServerSchema();
           if (_ver !== null && _ver < 6) throw new Error('ฐานข้อมูลบนเซิร์ฟเวอร์ยังเป็นเวอร์ชันเก่า — ต้องรัน SMART-POS-v1.0.5.sql ทั้งไฟล์ใน Supabase SQL Editor ก่อน');
           window.retryFailedSyncOps();   // กดซิงค์เองถือว่าสั่งลองส่งรายการที่เคยล้มเหลวใหม่
-          const res1 = await window.syncProductsToSupabase(true);
+          const res1 = await window.syncProductsToSupabase(true, true);
           const res2 = await window.syncTransactionsToSupabase(true);
           const qres = await window.flushSyncQueue(true);
 
-          if (!res1) { await window.syncProductsToSupabase(false); throw new Error('ซิงค์สินค้า/หมวดหมู่/ลูกค้าไม่สำเร็จ'); }
-          if (!res2) { await window.syncTransactionsToSupabase(false); throw new Error('ซิงค์บิล/กะ/รายรับ-จ่ายไม่สำเร็จ'); }
+          // อย่าเรียก sync ซ้ำทันทีเมื่อรอบเงียบล้มเหลว เพราะเป็นสาเหตุให้คำขอซ้ำถี่
+          // รายละเอียดข้อผิดพลาดจริงถูกเก็บใน _lastProductSyncError แล้ว
+          if (!res1) {
+            const e = window._lastProductSyncError;
+            throw new Error('ซิงค์สินค้า/หมวดหมู่/ลูกค้าไม่สำเร็จ' + (e?.message ? ': ' + e.message : ''));
+          }
+          if (!res2) throw new Error('ซิงค์บิล/กะ/รายรับ-จ่ายไม่สำเร็จ');
 
           if (qres && qres.failed > 0) {
             window.updateSupabaseBadge(false);
@@ -4105,7 +4149,7 @@ window.formatMoney = formatMoney;
         window.renderStockTable();
         window.renderSaleHome?.();
         window.showToast?.(`ปรับจำนวนคงเหลือสำเร็จ ${changed} รายการ`);
-        window.syncProductsToSupabase?.(true)?.then?.(() => window.flushSyncQueue?.());
+        window.syncProductsToSupabase?.(true)?.then?.(ok => { if (ok) window.flushSyncQueue?.(); });
       };
 
       // ---- Merge selected products into one grouped product (shared with auto-suggestions) ----
@@ -6292,7 +6336,7 @@ window.saveProduct = async function() {
       }
     });
   }
-  window.syncProductsToSupabase?.(true)?.then?.(() => window.flushSyncQueue?.());
+  window.syncProductsToSupabase?.(true)?.then?.(ok => { if (ok) window.flushSyncQueue?.(); });
 };
 
 window.deleteProduct = async id => {
@@ -7253,6 +7297,23 @@ document.addEventListener('DOMContentLoaded',()=>{ensure();window.renderStockTab
   window.isPreventNegativeStock = function () { return !!(window.db && db.settings && db.settings.preventNegativeStock); };
 
   // ---------- คิวซิงค์ ----------
+  // v1.0.8: ผู้ดูแลสั่งล้างคิวซิงก์เดิมทั้งหมดและเปิดระบบซิงก์ใหม่
+  // ลบเฉพาะรายการในคิว ไม่ลบสินค้า/บิล/สต็อก/รูปภาพ หรือประวัติที่บันทึกในเครื่อง
+  db.settings = db.settings || {};
+  const _clearedSyncQueueCount = Array.isArray(db.syncQueue) ? db.syncQueue.length : 0;
+  db.syncQueue = [];
+  db.settings.syncPaused = false;
+  if (window.persist) window.persist();
+  if (_clearedSyncQueueCount) console.info('[SmartPOS] Cleared old sync queue:', _clearedSyncQueueCount);
+  window.isSyncPaused = function () { return !!(db.settings && db.settings.syncPaused === true); };
+  window.resumeSyncManually = function () {
+    db.settings = db.settings || {};
+    db.settings.syncPaused = false;
+    if (window.persist) window.persist();
+    window.refreshSyncBadge?.();
+    return true; // Does not send anything; a separate manual sync action is required.
+  };
+
   window.enqueueSync = function (op, noFlush) {
     db.syncQueue = db.syncQueue || [];
     op.id = op.id || ('Q-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7));
@@ -7265,7 +7326,8 @@ document.addEventListener('DOMContentLoaded',()=>{ensure();window.renderStockTab
     if (window.persist) window.persist();
     if (window.flushPersist) window.flushPersist();   // v1.0.5: a queued money operation is written to disk immediately (only status/bookkeeping writes are debounced)
     window.refreshSyncBadge();
-    if (!noFlush) setTimeout(() => window.flushSyncQueue(), 0);
+    // Keep new operations safely queued locally while emergency pause is active.
+    if (!noFlush && !window.isSyncPaused()) setTimeout(() => window.flushSyncQueue(), 0);
   };
 
   window.syncQueueStats = function () {
@@ -7587,6 +7649,8 @@ document.addEventListener('DOMContentLoaded',()=>{ensure();window.renderStockTab
   let flushing = null;
   let _actorCache = null;   // v1.0.5: app_users lookup cached for 10 min per auth user
   window.flushSyncQueue = function (quiet) {
+    // Hard stop: do not contact Supabase or retry any queued operation.
+    if (window.isSyncPaused?.()) return Promise.resolve(window.syncQueueStats());
     if (flushing) return flushing;
     flushing = (async () => {
       // Avoid auth/network calls while the browser reports offline. Keep every op queued.
@@ -7646,8 +7710,13 @@ document.addEventListener('DOMContentLoaded',()=>{ensure();window.renderStockTab
             op.tries = (op.tries || 0) + 1;
             if (!retriedAfterCatalog && op.type !== 'delete' && op.type !== 'payap' && looksLikeMissingRef(err)) {   // อาจเพราะสินค้า/ลูกค้ายังไม่ขึ้นเซิร์ฟเวอร์ — ซิงค์แคตตาล็อกก่อนลองอีกครั้ง
               retriedAfterCatalog = true;
-              try { await window.syncProductsToSupabase(true); } catch (e) { /* ตกไปที่ failed ด้านล่างถ้ายังไม่ผ่าน */ }
-              continue;
+              let catalogOk = false;
+              try { catalogOk = await window.syncProductsToSupabase(true); } catch (e) { catalogOk = false; }
+              if (catalogOk) continue;
+              op.lastError += ' | ซิงค์ข้อมูลสินค้าอ้างอิงไม่สำเร็จ: ' + (window._lastProductSyncError?.message || 'ถูกพักการลองซ้ำชั่วคราว');
+              op.status = 'failed';
+              console.warn('sync op stopped because catalog sync failed', op.type, op.lastError);
+              break;
             }
             op.status = 'failed';
             console.warn('sync op failed', op.type, op.lastError);
@@ -7662,6 +7731,7 @@ document.addEventListener('DOMContentLoaded',()=>{ensure();window.renderStockTab
   };
 
   window.retryFailedSyncOps = function () {
+    if (window.isSyncPaused?.()) return false;
     (db.syncQueue || []).forEach(o => { if (o.status === 'failed') { o.status = 'pending'; o.tries = 0; } });
     if (window.persist) window.persist();
   };
@@ -7684,6 +7754,7 @@ document.addEventListener('DOMContentLoaded',()=>{ensure();window.renderStockTab
   };
 
   window.retrySyncOp = function (opId, attachCurrentShift) {
+    if (window.isSyncPaused?.()) return false;
     const op = (db.syncQueue || []).find(o => o.id === opId);
     if (!op) return;
     if (attachCurrentShift && db.currentShift) {
@@ -8221,7 +8292,7 @@ let syncT=null;
 function commit(){
   try{window.persist&&window.persist();}catch(e){console.warn(e);}
   clearTimeout(syncT);
-  syncT=setTimeout(()=>{ try{ const r=window.syncProductsToSupabase&&window.syncProductsToSupabase(true); Promise.resolve(r).then(()=>window.flushSyncQueue&&window.flushSyncQueue()).catch(()=>{}); }catch(e){}
+  syncT=setTimeout(()=>{ try{ const r=window.syncProductsToSupabase&&window.syncProductsToSupabase(true); Promise.resolve(r).then(ok=>{ if(ok && window.flushSyncQueue) return window.flushSyncQueue(); }).catch(()=>{}); }catch(e){}
     try{window.renderStockTable&&window.renderStockTable();window.renderSaleHome&&window.renderSaleHome();}catch(e){} },1500);
 }
 async function removeFiles(paths){
@@ -8584,154 +8655,275 @@ window.__headerTips={TIPS:TIPS};
   }
 
   // ------------------------------------------------------------
-  // 3. OVERRIDE: renderStockTable ให้แสดง SKU แท้จริง และรูปแยกตามไซส์
+  // 3. OVERRIDE: ตารางสต็อกแสดงข้อมูลครบ 15 คอลัมน์
   // ------------------------------------------------------------
   window.renderStockTable = function() {
-    const search = (document.getElementById('stock-search-input')?.value || '').trim().toLowerCase();
+    const search = (document.getElementById('stock-search-input')?.value || '').trim().toLocaleLowerCase('th');
     const catFilter = document.getElementById('stock-category-filter')?.value || 'ALL';
     const statusFilter = document.getElementById('stock-status-filter')?.value || 'ALL';
     const typeFilter = document.getElementById('stock-type-filter')?.value || 'ALL';
     const tbody = document.getElementById('stock-table-body');
     if (!tbody) return;
 
-    window.updateBulkToolbar?.();
+    // ใช้ state ชุดเดียวกับระบบแบ่งหน้า/เรียงลำดับเดิม ป้องกันค่าหน้าจอกับค่าจริงไม่ตรงกัน
+    if (typeof stockPage === 'undefined') stockPage = 1;
+    if (typeof stockPageSize === 'undefined') stockPageSize = 50;
+    if (typeof stockSortBy === 'undefined') stockSortBy = 'name';
+    if (typeof stockSortDir === 'undefined') stockSortDir = 'asc';
+    if (typeof selectedProductIds === 'undefined') selectedProductIds = new Set();
 
-    // เติมหมวดหมู่ลงใน Dropdown หากยังไม่มี
-    const catSel = document.getElementById('stock-category-filter');
-    if (catSel && catSel.options.length <= 1) {
-      catSel.innerHTML = `<option value="ALL">📁 หมวดหมู่ทั้งหมด</option>` +
-        (window.db?.categories || []).map(c => `<option value="${window.escapeHTML(c.name)}">${window.escapeHTML(c.name)}</option>`).join('');
+    const filterKey = [search, catFilter, statusFilter, typeFilter].join('|');
+    if (filterKey !== window._stockPatchFilterKey) {
+      stockPage = 1;
+      selectedProductIds.clear();
+      window._stockPatchFilterKey = filterKey;
     }
 
-    let flt = [];
-    Object.values(window.db?.products || {}).forEach(p => {
-      const isGroup = (p.variants || []).length > 1;
+    window.updateBulkToolbar?.();
 
-      (p.variants || []).forEach((v, vIdx) => {
-        // รหัส SKU ที่แท้จริงของขนาดนี้ (หากไม่มี ให้ใช้รหัสแม่)
-        const variantSku = v.sku || (p.code ? (isGroup ? `${p.code}-${String(vIdx + 1).padStart(2, '0')}` : p.code) : p.id);
-        
-        // ค้นหาข้อความ
-        const isMatchSearch = (p.name || '').toLowerCase().includes(search) ||
-                             variantSku.toLowerCase().includes(search) ||
-                             (p.code || '').toLowerCase().includes(search) ||
-                             (v.barcode || '').toLowerCase().includes(search) ||
-                             (v.sizeName || '').toLowerCase().includes(search);
+    // เติมหมวดหมู่โดยรักษาค่าที่ผู้ใช้เลือกไว้
+    const catSel = document.getElementById('stock-category-filter');
+    if (catSel && catSel.options.length <= 1) {
+      const previous = catSel.value || 'ALL';
+      catSel.innerHTML = '<option value="ALL">📁 หมวดหมู่ทั้งหมด</option>' +
+        (window.db?.categories || []).map(c =>
+          `<option value="${window.escapeHTML(c.name)}">${window.escapeHTML(c.name)}</option>`
+        ).join('');
+      catSel.value = previous;
+    }
 
-        // ตัวกรองหมวดหมู่
-        const isMatchCat = catFilter === 'ALL' || (p.cat && p.cat.includes(catFilter));
+    // แสดงลูกศรคอลัมน์ที่กำลังเรียง
+    document.querySelectorAll('[id^="sort-arrow-"]').forEach(el => { el.textContent = ''; });
+    const arrow = document.getElementById('sort-arrow-' + stockSortBy);
+    if (arrow) arrow.textContent = stockSortDir === 'desc' ? '▼' : '▲';
 
-        // ตัวกรองสถานะสต็อก
-        const stock = parseFloat(v.stock) || 0;
+    const products = Object.values(window.db?.products || {});
+    const rows = [];
+
+    products.forEach(p => {
+      const variants = Array.isArray(p.variants) ? p.variants : [];
+      const isGroup = variants.length > 1;
+
+      variants.forEach((v, vIdx) => {
+        const sku = String(
+          v.sku ||
+          (p.code ? (isGroup ? `${p.code}-${String(vIdx + 1).padStart(2, '0')}` : p.code) : p.id || '')
+        );
+        const productName = String(p.name || '');
+        const barcode = String(v.barcode || '');
+        const sizeName = String(v.sizeName || 'ปกติ');
+        const searchText = [productName, sku, p.code || '', barcode, sizeName]
+          .join(' ').toLocaleLowerCase('th');
+
+        const categoryMatch = catFilter === 'ALL' ||
+          (Array.isArray(p.cat) && p.cat.includes(catFilter));
+
+        const stock = typeof window.roundStock === 'function'
+          ? window.roundStock(v.stock)
+          : (Number.parseFloat(v.stock) || 0);
+        const minStock = typeof window.roundStock === 'function'
+          ? window.roundStock(v.minStock ?? 10)
+          : (Number.parseFloat(v.minStock ?? 10) || 0);
         const isOut = stock <= 0;
-        const isBelowMin = !isOut && stock <= (parseFloat(v.minStock) || 10);
-        let isMatchStatus = true;
-        if (statusFilter === 'LOW') isMatchStatus = isBelowMin;
-        else if (statusFilter === 'OUT') isMatchStatus = isOut;
-        else if (statusFilter === 'NORMAL') isMatchStatus = !isOut && !isBelowMin;
+        const isBelowMin = !isOut && stock <= minStock;
 
-        // ตัวกรองประเภทสินค้า
-        let isMatchType = true;
-        const actualImg = v.imageUrl || p.imageUrl;
-        if (typeFilter === 'GROUP') isMatchType = isGroup;
-        else if (typeFilter === 'SINGLE') isMatchType = !isGroup;
-        else if (typeFilter === 'NO_IMAGE') isMatchType = !actualImg;
-        else if (typeFilter === 'HAS_FRACTION') isMatchType = (v.fractions || []).length > 0;
+        let statusMatch = true;
+        if (statusFilter === 'LOW') statusMatch = isBelowMin;
+        else if (statusFilter === 'OUT') statusMatch = isOut;
+        else if (statusFilter === 'NORMAL') statusMatch = !isOut && !isBelowMin;
 
-        if (isMatchSearch && isMatchCat && isMatchStatus && isMatchType) {
-          flt.push({ p, v, vIdx, variantSku, isGroup, isBelowMin, isOut });
+        const photoUrl = v.imageUrl || p.imageUrl || '';
+        const hasFraction = Array.isArray(v.fractions) && v.fractions.length > 0;
+        let typeMatch = true;
+        if (typeFilter === 'GROUP') typeMatch = isGroup;
+        else if (typeFilter === 'SINGLE') typeMatch = !isGroup;
+        else if (typeFilter === 'NO_IMAGE') typeMatch = !photoUrl && !(v.image || p.image);
+        else if (typeFilter === 'HAS_FRACTION') typeMatch = hasFraction;
+
+        if (searchText.includes(search) && categoryMatch && statusMatch && typeMatch) {
+          rows.push({
+            p, v, vIdx, sku, isGroup, stock, minStock,
+            isOut, isBelowMin, photoUrl
+          });
         }
       });
     });
 
-    // อัปเดตตัวเลขสรุป
+    // เรียงข้อมูลให้ตรงกับหัวตารางทุกคอลัมน์ที่กดเรียงได้
+    const direction = stockSortDir === 'desc' ? -1 : 1;
+    const numberCompare = (a, b) => (Number(a) || 0) - (Number(b) || 0);
+    const textCompare = (a, b) => String(a ?? '').localeCompare(String(b ?? ''), 'th', {
+      numeric: true, sensitivity: 'base'
+    });
+    const sorters = {
+      name: (a, b) => textCompare(a.p.name, b.p.name),
+      code: (a, b) => textCompare(a.sku, b.sku),
+      barcode: (a, b) => textCompare(a.v.barcode, b.v.barcode),
+      cost: (a, b) => numberCompare(a.v.cost, b.v.cost),
+      price: (a, b) => numberCompare(a.v.price, b.v.price),
+      margin: (a, b) => numberCompare(
+        (Number(a.v.price) || 0) - (Number(a.v.cost) || 0),
+        (Number(b.v.price) || 0) - (Number(b.v.cost) || 0)
+      ),
+      stock: (a, b) => numberCompare(a.stock, b.stock),
+      stockvalue: (a, b) => numberCompare(
+        (Number(a.v.cost) || 0) * a.stock,
+        (Number(b.v.cost) || 0) * b.stock
+      ),
+      cat: (a, b) => textCompare(a.p.cat?.[0] || '', b.p.cat?.[0] || '')
+    };
+    if (sorters[stockSortBy]) rows.sort((a, b) => sorters[stockSortBy](a, b) * direction);
+
+    const totalRows = rows.length;
+    const totalStockValue = rows.reduce(
+      (sum, item) => sum + ((Number(item.v.cost) || 0) * item.stock), 0
+    );
     const countEl = document.getElementById('stock-total-count');
-    if (countEl) countEl.innerText = flt.length.toLocaleString('th-TH');
-
-    const totalStockValue = flt.reduce((s, item) => s + ((+item.v.cost || 0) * (+item.v.stock || 0)), 0);
     const valueEl = document.getElementById('stock-total-value');
-    if (valueEl) valueEl.innerText = '฿' + (window.roundAmt ? window.roundAmt(totalStockValue) : totalStockValue).toLocaleString('th-TH');
+    if (countEl) countEl.textContent = totalRows.toLocaleString('th-TH');
+    if (valueEl) {
+      const roundedValue = typeof window.roundAmt === 'function'
+        ? window.roundAmt(totalStockValue) : totalStockValue;
+      valueEl.textContent = '฿' + roundedValue.toLocaleString('th-TH', {
+        minimumFractionDigits: 2, maximumFractionDigits: 2
+      });
+    }
 
-    // การเรียงลำดับ
-    const dir = window.stockSortDir === 'desc' ? -1 : 1;
-    const sortBy = window.stockSortBy || 'name';
-    if (sortBy === 'name') flt.sort((a, b) => (a.p.name || '').localeCompare(b.p.name || '', 'th') * dir);
-    else if (sortBy === 'code') flt.sort((a, b) => (a.variantSku || '').localeCompare(b.variantSku || '') * dir);
-    else if (sortBy === 'price') flt.sort((a, b) => ((+a.v.price || 0) - (+b.v.price || 0)) * dir);
-    else if (sortBy === 'stock') flt.sort((a, b) => ((+a.v.stock || 0) - (+b.v.stock || 0)) * dir);
-
-    // การแบ่งหน้า
-    const pageSize = window.stockPageSize || 50;
-    const totalRows = flt.length;
+    // รองรับ 25/50/100/200/500/ทั้งหมด (99999)
+    const pageSize = Math.max(1, Number(stockPageSize) || 50);
     const totalPages = Math.max(1, Math.ceil(totalRows / pageSize));
-    window.stockPage = Math.max(1, Math.min(window.stockPage || 1, totalPages));
-    const startIndex = (window.stockPage - 1) * pageSize;
-    const pageRows = flt.slice(startIndex, startIndex + pageSize);
+    stockPage = Math.max(1, Math.min(Number(stockPage) || 1, totalPages));
+    const startIndex = (stockPage - 1) * pageSize;
+    const pageRows = rows.slice(startIndex, startIndex + pageSize);
 
-    // ป้ายบอกหน้า
     const pageSummary = document.getElementById('stock-page-summary');
     const pageIndicator = document.getElementById('stock-page-indicator');
-    if (pageSummary) pageSummary.textContent = totalRows ? `แสดง ${startIndex + 1}-${Math.min(startIndex + pageRows.length, totalRows)} จาก ${totalRows.toLocaleString('th-TH')} รายการ` : 'แสดง 0 รายการ';
-    if (pageIndicator) pageIndicator.textContent = `หน้า ${window.stockPage}/${totalPages}`;
+    const prevButton = document.getElementById('stock-page-prev');
+    const nextButton = document.getElementById('stock-page-next');
+    const sizeSelect = document.getElementById('stock-page-size');
 
-    if (totalRows === 0) {
-      tbody.innerHTML = `<tr><td colspan="15" class="p-8 text-center text-slate-400 font-bold">ไม่พบรายการสินค้าที่ตรงเงื่อนไข</td></tr>`;
+    if (pageSummary) {
+      pageSummary.textContent = totalRows
+        ? `แสดง ${startIndex + 1}-${Math.min(startIndex + pageRows.length, totalRows)} จาก ${totalRows.toLocaleString('th-TH')} รายการ`
+        : 'แสดง 0 รายการ';
+    }
+    if (pageIndicator) pageIndicator.textContent = `หน้า ${stockPage}/${totalPages}`;
+    if (prevButton) prevButton.disabled = stockPage <= 1;
+    if (nextButton) nextButton.disabled = stockPage >= totalPages;
+    if (sizeSelect && sizeSelect.value !== String(stockPageSize)) {
+      sizeSelect.value = String(stockPageSize);
+    }
+
+    const selectAll = document.getElementById('stock-select-all');
+    if (selectAll) {
+      const visibleProductIds = [...new Set(pageRows.map(item => String(item.p.id)))];
+      selectAll.checked = visibleProductIds.length > 0 &&
+        visibleProductIds.every(id => selectedProductIds.has(id));
+      selectAll.indeterminate = visibleProductIds.some(id => selectedProductIds.has(id)) &&
+        !selectAll.checked;
+    }
+
+    if (!totalRows) {
+      tbody.innerHTML = '<tr><td colspan="15" class="p-8 text-center text-slate-400 font-bold">ไม่พบรายการสินค้าที่ตรงเงื่อนไข</td></tr>';
       return;
     }
 
-    // เรนเดอร์ตาราง
+    const safeJsArg = value => encodeURIComponent(String(value ?? ''));
     tbody.innerHTML = pageRows.map((item, pageIdx) => {
-      const { p, v, vIdx, variantSku, isGroup, isBelowMin, isOut } = item;
-      
-      // รูปภาพ: ตรวจสอบรูปของขนาดก่อน (v.imageUrl) ถ้าไม่มีจึงใช้รูปสินค้าแม่ (p.imageUrl)
-      const photoUrl = v.imageUrl || p.imageUrl;
-      const imgThumb = photoUrl
-        ? `<img src="${window.escapeHTML(photoUrl)}" class="w-8 h-8 object-cover rounded-lg border mx-auto" onerror="this.src=''; this.alt='📦'">`
+      const { p, v, vIdx, sku, isGroup, stock, minStock, isOut, isBelowMin, photoUrl } = item;
+      const productId = String(p.id ?? '');
+      const variantId = String(v.id ?? '');
+      const cost = Number(v.cost) || 0;
+      const price = Number(v.price) || 0;
+      const profit = price - cost;
+      const marginPct = cost > 0 ? (profit / cost) * 100 : (price > 0 ? 100 : 0);
+      const stockValue = cost * stock;
+
+      const imageHtml = photoUrl
+        ? `<img src="${window.escapeHTML(photoUrl)}" alt="${window.escapeHTML(p.name || 'สินค้า')}"
+               loading="lazy" class="w-8 h-8 object-cover rounded-lg border mx-auto"
+               onerror="this.style.display='none';this.nextElementSibling?.classList.remove('hidden')">
+           <span class="hidden text-2xl">📦</span>`
         : `<span class="text-2xl">${window.escapeHTML(v.image || p.image || '📦')}</span>`;
 
-      const stockBadge = isOut
-        ? `<span class="text-rose-600 bg-rose-50 px-2 py-0.5 rounded font-black">${v.stock} ชิ้น<span class="block text-[8px]">❌ หมด</span></span>`
+      const stockHtml = isOut
+        ? `<span class="inline-block text-rose-600 bg-rose-50 px-2 py-0.5 rounded font-black">${stock} ชิ้น<span class="block text-[8px]">❌ หมดสต็อก</span></span>`
         : isBelowMin
-          ? `<span class="text-amber-600 bg-amber-50 px-2 py-0.5 rounded font-black">${v.stock} ชิ้น<span class="block text-[8px]">⚠️ ต่ำกว่าเกณฑ์</span></span>`
-          : `<span class="text-emerald-600 font-black">${v.stock} ชิ้น</span>`;
+          ? `<span class="inline-block text-amber-600 bg-amber-50 px-2 py-0.5 rounded font-black">${stock} ชิ้น<span class="block text-[8px]">⚠️ ต่ำกว่าเกณฑ์</span></span>`
+          : `<span class="text-emerald-600 font-black">${stock} ชิ้น</span>`;
 
-      const groupBadge = isGroup
+      const fractionsHtml = (Array.isArray(v.fractions) ? v.fractions : []).map(f => `
+        <span class="inline-block bg-slate-100 border rounded px-1.5 py-0.5 mr-1 mb-1 text-[10px] font-bold text-slate-600">
+          ${window.escapeHTML(f.fractionName || f.name || 'หน่วยย่อย')}
+          (x${window.escapeHTML(f.fractionMultiplier ?? '-')}) = ฿${(Number(f.fractionPrice) || 0).toFixed(2)}
+        </span>
+      `).join('') || '<span class="text-slate-300">-</span>';
+
+      const groupLabel = isGroup
         ? `<div class="mt-0.5 flex items-center gap-1">
-             <span class="text-[9px] text-indigo-600 font-extrabold bg-indigo-50 px-1.5 py-0.2 rounded border border-indigo-100">🔗 ไซส์ที่ ${vIdx + 1}/${p.variants.length}</span>
-             <button onclick="window.splitVariantToProduct('${p.id}', '${v.id}')" title="แยกขนาดนี้ออกเป็นสินค้าเดี่ยว" class="text-[9px] text-slate-500 hover:text-indigo-600 underline">แยกเดี่ยว</button>
+             <span class="text-[9px] text-indigo-600 font-extrabold bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-100">🔗 ขนาด ${vIdx + 1}/${p.variants.length}</span>
+             <button type="button" onclick="window.splitVariantToProduct(decodeURIComponent('${safeJsArg(productId)}'),decodeURIComponent('${safeJsArg(variantId)}'))" class="text-[9px] text-slate-500 hover:text-indigo-600 underline">แยกเดี่ยว</button>
            </div>`
-        : `<span class="text-[9px] text-slate-400">🏷️ สินค้าเดี่ยว</span>`;
-
-      const cost = +v.cost || 0, price = +v.price || 0, stockQty = +v.stock || 0;
-      const profit = price - cost;
-      const marginPct = cost > 0 ? Math.round((profit / cost) * 100) : (price > 0 ? 100 : 0);
-      const stockValue = cost * stockQty;
+        : '<span class="text-[9px] text-slate-400">🏷️ สินค้าเดี่ยว</span>';
 
       return `
         <tr class="hover:bg-indigo-50/40 border-b even:bg-slate-50/60 transition-colors text-xs">
-          <td class="p-3 text-center"><input type="checkbox" class="stock-row-checkbox w-4 h-4 rounded accent-indigo-600" data-pid="${p.id}" data-vid="${v.id}"></td>
-          <td class="p-3 text-center font-bold text-slate-400">${startIndex + pageIdx + 1}</td>
-          <td class="p-3 text-center">${imgThumb}</td>
-          <td class="p-3 whitespace-nowrap"><span class="text-[10px] font-bold text-indigo-600 bg-indigo-50 border border-indigo-100 rounded-full px-2 py-0.5">${window.escapeHTML((p.cat && p.cat[0]) || 'งานทั่วไป')}</span></td>
-          <td class="p-3 font-bold text-slate-800 max-w-[220px]">
-            <div>${window.escapeHTML(p.name)} <span class="text-indigo-600 font-extrabold">(${window.escapeHTML(v.sizeName || 'ปกติ')})</span></div>
-            ${groupBadge}
+          <td class="p-3 text-center">
+            <input type="checkbox" class="stock-row-checkbox w-4 h-4 rounded accent-indigo-600"
+              data-pid="${window.escapeHTML(productId)}" data-vid="${window.escapeHTML(variantId)}"
+              ${selectedProductIds.has(productId) ? 'checked' : ''}
+              onchange="window.toggleProductSelection('${safeJsArg(productId)}'.includes('%') ? decodeURIComponent('${safeJsArg(productId)}') : '${safeJsArg(productId)}',this.checked)">
           </td>
-          <td class="p-3 font-mono text-[11px] text-indigo-700 font-bold whitespace-nowrap">${window.escapeHTML(variantSku)}</td>
+          <td class="p-3 text-center font-bold text-slate-400">${startIndex + pageIdx + 1}</td>
+          <td class="p-3 text-center">${imageHtml}</td>
+          <td class="p-3 whitespace-nowrap">
+            <span class="text-[10px] font-bold text-indigo-600 bg-indigo-50 border border-indigo-100 rounded-full px-2 py-0.5">
+              ${window.escapeHTML(p.cat?.[0] || 'งานทั่วไป')}
+            </span>
+          </td>
+          <td class="p-3 font-bold text-slate-800 max-w-[220px] break-words">
+            <div>${window.escapeHTML(p.name || 'ไม่มีชื่อ')} <span class="text-indigo-600 font-extrabold">(${window.escapeHTML(v.sizeName || 'ปกติ')})</span></div>
+            ${groupLabel}
+          </td>
+          <td class="p-3 font-mono text-[11px] text-indigo-700 font-bold whitespace-nowrap">${window.escapeHTML(sku)}</td>
           <td class="p-3 font-mono text-[11px] text-slate-600 whitespace-nowrap">${window.escapeHTML(v.barcode || '-')}</td>
           <td class="p-3 text-right tabular-nums whitespace-nowrap">฿${cost.toFixed(2)}</td>
           <td class="p-3 text-right tabular-nums font-black text-indigo-600 whitespace-nowrap">฿${price.toFixed(2)}</td>
-          <td class="p-3 text-right tabular-nums whitespace-nowrap"><span class="${profit >= 0 ? 'text-emerald-600' : 'text-rose-600'} font-bold">฿${profit.toFixed(2)}</span><span class="block text-[9px] text-slate-400">${marginPct}%</span></td>
-          <td class="p-3 text-center whitespace-nowrap">${stockBadge}</td>
-          <td class="p-3 text-center text-[11px] text-slate-500 whitespace-nowrap">${v.minStock || 10}</td>
-          <td class="p-3 text-right tabular-nums text-[11px] text-slate-600 whitespace-nowrap">฿${stockValue.toLocaleString('th-TH', {minimumFractionDigits: 2})}</td>
+          <td class="p-3 text-right tabular-nums whitespace-nowrap">
+            <span class="${profit >= 0 ? 'text-emerald-600' : 'text-rose-600'} font-bold">฿${profit.toFixed(2)}</span>
+            <span class="block text-[9px] text-slate-400">${marginPct.toFixed(1)}%</span>
+          </td>
+          <td class="p-3 text-center whitespace-nowrap">${stockHtml}</td>
+          <td class="p-3 text-center text-[11px] text-slate-500 whitespace-nowrap">${minStock}</td>
+          <td class="p-3 text-right tabular-nums text-[11px] text-slate-600 whitespace-nowrap">฿${stockValue.toLocaleString('th-TH', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+          <td class="p-3 max-w-[200px]">${fractionsHtml}</td>
           <td class="p-3 text-center whitespace-nowrap">
-            <button onclick="window.openProductModal('${p.id}')" class="text-indigo-600 font-bold mr-2 hover:underline">แก้ไข</button>
-            <button onclick="window.deleteProduct('${p.id}')" class="text-rose-500 font-bold hover:underline">ลบ</button>
+            <button type="button" onclick="window.openProductModal(decodeURIComponent('${safeJsArg(productId)}'))" class="text-indigo-600 font-bold mr-2 hover:underline">แก้ไข</button>
+            <button type="button" onclick="window.deleteProduct(decodeURIComponent('${safeJsArg(productId)}'))" class="text-rose-500 font-bold hover:underline">ลบ</button>
           </td>
         </tr>
       `;
     }).join('');
+  };
+
+  // ใช้ตัวแปร pagination/sort ชุดเดียวกับตาราง ไม่ให้ปุ่มเปลี่ยนหน้าไปแก้ state คนละชุด
+  window.changeStockPage = function(delta) {
+    stockPage = Math.max(1, (Number(stockPage) || 1) + (parseInt(delta, 10) || 0));
+    window.renderStockTable();
+  };
+  window.changeStockPageSize = function(value) {
+    const parsed = parseInt(value, 10);
+    stockPageSize = parsed === 99999 ? 99999 : Math.max(10, Math.min(500, parsed || 50));
+    stockPage = 1;
+    window.renderStockTable();
+  };
+  window.setStockSort = function(field) {
+    const allowed = ['name', 'code', 'barcode', 'cost', 'price', 'margin', 'stock', 'stockvalue', 'cat'];
+    if (!allowed.includes(field)) return;
+    if (stockSortBy === field) stockSortDir = stockSortDir === 'asc' ? 'desc' : 'asc';
+    else { stockSortBy = field; stockSortDir = 'asc'; }
+    stockPage = 1;
+    window.renderStockTable();
   };
 
   // ------------------------------------------------------------
